@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CrewLog — Free Worker Attendance, Advance (Kharchi) &amp; Salary Slip</title>
+  <meta name="description" content="Simple, free, no-login daily attendance register (Present/Half/Absent), overtime tracker, advance/kharchi log &amp; printable WhatsApp salary slip for contractors, shops &amp; small teams." />
+  <meta name="keywords" content="worker attendance app free, labour haajri register online, mistri salary slip maker, advance kharchi tracker, overtime calculator India, CrewLog, Reb ToolBox" />
+  <meta name="theme-color" content="#1d4ed8" id="metaThemeColor" />
+  <link rel="canonical" href="https://sahilansari-ui.github.io/crewlog/" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%231d4ed8'/%3E%3Ctext x='256' y='310' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='185' font-weight='800'%3ECL%3C/text%3E%3C/svg%3E" />
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="CrewLog — Free Attendance, Advance &amp; Salary Slip Maker" />
+  <meta property="og:description" content="Track daily Present/Half/Absent, Overtime, Kharchi/Advance &amp; share clean WhatsApp salary slips — no login, private on your device." />
+  <meta property="og:url" content="https://sahilansari-ui.github.io/crewlog/" />
+  <meta property="og:type" content="website" />
+
+  <link rel="stylesheet" href="./style.css?v=1" />
+</head>
+<body>
+
+  <!-- UNIFORM SVG ICON SPRITE -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></symbol>
+  </svg>
+
+  <!-- ==================== TOP NAVBAR ==================== -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#attendance" class="brand" data-goto-page="attendance">
+        <div class="brand-mark">CL</div>
+        <div class="brand-text">
+          <strong>CrewLog</strong>
+          <span data-i18n="brandSub">Attendance, Advance &amp; Slip</span>
+        </div>
+      </a>
+
+      <div class="nav-actions">
+        <select id="langSelect" class="select-compact" aria-label="Select Language">
+          <option value="en">EN</option>
+          <option value="hi">हिंदी</option>
+          <option value="hinglish">Hinglish</option>
+        </select>
+
+        <button id="themeToggleBtn" type="button" class="btn btn-icon" title="Switch Light / Dark Mode" aria-label="Switch Light or Dark Mode">
+          <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-moon"/></svg>
+        </button>
+
+        <button id="installAppBtn" type="button" class="btn btn-success btn-sm" style="display:none;">
+          <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-download"/></svg>
+          <span data-i18n="installApp">Install</span>
+        </button>
+
+        <div id="ecoDropdown" class="eco-dropdown">
+          <button id="ecoBtn" type="button" class="btn btn-primary btn-sm">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-grid"/></svg>
+            <span data-i18n="allTools">Tools</span>
+          </button>
+          <div class="eco-menu" role="menu">
+            <div class="eco-title">Reb ToolBox Free Suite</div>
+            <a class="eco-item" href="https://sahilansari-ui.github.io/" target="_blank" rel="noopener">
+              <span>Reb ToolBox Hub</span><small>HOME</small>
+            </a>
+            <a class="eco-item" href="https://sahilansari-ui.github.io/buildcalc/" target="_blank" rel="noopener">
+              <span>BuildCalc Pro</span><small>CFT</small>
+            </a>
+            <a class="eco-item" href="https://sahilansari-ui.github.io/notepress/" target="_blank" rel="noopener">
+              <span>NotePress Pro</span><small>PDF</small>
+            </a>
+            <a class="eco-item" href="https://sahilansari-ui.github.io/sarkariphotoresizer/" target="_blank" rel="noopener">
+              <span>Sarkari Photo Resizer</span><small>20KB</small>
+            </a>
+            <a class="eco-item" href="https://sahilansari-ui.github.io/resumebiodata/" target="_blank" rel="noopener">
+              <span>RebResume &amp; Biodata</span><small>A4</small>
+            </a>
+            <a class="eco-item" href="https://sahilansari-ui.github.io/rebtyping/" target="_blank" rel="noopener">
+              <span>RebTyping &amp; Calcs</span><small>WPM</small>
+            </a>
+            <a class="eco-item" href="https://t.me/rebtoolbox_in" target="_blank" rel="noopener">
+              <span>Telegram Support</span><small>JOIN</small>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== COMPACT 4-TAB NAVIGATION ==================== -->
+  <div class="subnav-wrap">
+    <div class="container">
+      <nav class="subnav" aria-label="Main sections">
+        <button type="button" class="page-tab active" data-page="attendance">
+          <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-users"/></svg>
+          <span data-i18n="navAtt">Attendance</span>
+        </button>
+        <button type="button" class="page-tab" data-page="dashboard">
+          <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-chart"/></svg>
+          <span data-i18n="navDash">Dashboard</span>
+          <span id="navWorkerCount" class="tab-badge">0</span>
+        </button>
+        <button type="button" class="page-tab" data-page="guide">
+          <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-book"/></svg>
+          <span data-i18n="navGuide">Guide</span>
+        </button>
+        <button type="button" class="page-tab" data-page="legal">
+          <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-shield"/></svg>
+          <span data-i18n="navLegal">Legal</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <main class="container main-content">
+
+    <!-- ================================================================
+         PAGE 1: DAILY ATTENDANCE, OVERTIME & KHARCHI
+         ================================================================ -->
+    <section id="page-attendance" class="app-page active">
+
+      <div class="intro-card">
+        <div>
+          <h1 data-i18n="heroTitle">Simple Worker Attendance &amp; Advance Register</h1>
+          <p data-i18n="heroSub">Mark Present (P), Half-Day (H), Absent (A), add Overtime hours or Kharchi/Advance in seconds, and share clean monthly salary slips on WhatsApp.</p>
+          <div class="trust-pills">
+            <span class="trust-pill"><svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-check"/></svg> Free &amp; No Login</span>
+            <span class="trust-pill"><svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-check"/></svg> Private on Your Device</span>
+            <span class="trust-pill"><svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-check"/></svg> Works Offline</span>
+          </div>
+        </div>
+        <div class="today-mini">
+          <small id="miniTodayDate">Today</small>
+          <strong id="miniTodayPresent">0 Present</strong>
+          <span id="miniTodayWage">&#8377;0 day wage earned</span>
+        </div>
+      </div>
+
+      <!-- Date Selector & Quick Actions -->
+      <div class="date-toolbar">
+        <div class="date-nav">
+          <button id="prevDayBtn" type="button" class="btn btn-icon btn-sm" title="Previous day" aria-label="Previous day">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-left"/></svg>
+          </button>
+          <input id="attDateInput" type="date" class="select-compact" aria-label="Attendance date" />
+          <button id="nextDayBtn" type="button" class="btn btn-icon btn-sm" title="Next day" aria-label="Next day">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+          </button>
+          <button id="todayBtn" type="button" class="btn btn-sm" data-i18n="btnToday">Today</button>
+          <span id="attDateLabel" class="date-display">25/12/2026</span>
+        </div>
+
+        <div class="toolbar-actions">
+          <button id="markAllPBtn" type="button" class="btn btn-sm">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-check"/></svg>
+            <span data-i18n="btnMarkAll">All Present</span>
+          </button>
+          <button id="shareAppBtn" type="button" class="btn btn-sm">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-share"/></svg>
+            <span data-i18n="btnShareApp">Share</span>
+          </button>
+          <button id="addWorkerBtn" type="button" class="btn btn-primary btn-sm">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg>
+            <span data-i18n="btnAddWorker">Add Worker</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Selected Day KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card present">
+          <span class="kpi-lbl" data-i18n="kpiPresentLbl">Present (Full)</span>
+          <span id="kpiPresent" class="kpi-val">0</span>
+          <span id="kpiPresentSub" class="kpi-sub">1.0 day pay</span>
+        </div>
+        <div class="kpi-card half">
+          <span class="kpi-lbl" data-i18n="kpiHalfLbl">Half-Day</span>
+          <span id="kpiHalf" class="kpi-val">0</span>
+          <span id="kpiHalfSub" class="kpi-sub">0.5 day pay</span>
+        </div>
+        <div class="kpi-card absent">
+          <span class="kpi-lbl" data-i18n="kpiAbsentLbl">Absent</span>
+          <span id="kpiAbsent" class="kpi-val">0</span>
+          <span id="kpiAbsentSub" class="kpi-sub">0 day pay</span>
+        </div>
+        <div class="kpi-card primary">
+          <span class="kpi-lbl" data-i18n="kpiPayLbl">Day Wage</span>
+          <span id="kpiTodayPay" class="kpi-val">&#8377;0</span>
+          <span id="kpiTodayPaySub" class="kpi-sub">Incl. overtime</span>
+        </div>
+      </div>
+
+      <!-- Plain-Language Daily Summary -->
+      <div class="plain-explain" role="status" aria-live="polite">
+        <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-info"/></svg>
+        <div id="plainExplainText">
+          <strong>Simple Summary:</strong> Add your workers once, then tap <strong>P</strong>, <strong>H</strong>, or <strong>A</strong> daily to track attendance, overtime, and kharchi automatically.
+        </div>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-head">
+          <h2><svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-users"/></svg> <span data-i18n="teamListHead">Team / Staff Register</span></h2>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;">
+            <input id="attSearch" type="search" class="select-compact" placeholder="Search worker..." aria-label="Search worker" style="min-width:150px;" />
+            <select id="attFilterStatus" class="select-compact" aria-label="Filter by status">
+              <option value="all">All Status</option>
+              <option value="P">Present (P)</option>
+              <option value="H">Half-Day (H)</option>
+              <option value="A">Absent (A)</option>
+              <option value="unmarked">Unmarked</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="workerList" class="worker-list"></div>
+        </div>
+      </div>
+
+      <!-- Optional Site / Business Details for Salary Slips -->
+      <div class="card">
+        <div class="card-head">
+          <h2><svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-edit"/></svg> <span data-i18n="siteHead">Optional: Shop / Contractor Name (Shown on Slips)</span></h2>
+          <button id="saveSiteBtn" type="button" class="btn btn-sm" data-i18n="btnSaveDetails">Save Name</button>
+        </div>
+        <div class="card-body">
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="teamName" data-i18n="lblTeamName">Shop / Site / Contractor Name</label>
+              <input id="teamName" type="text" placeholder="e.g. Sharma Construction / Gupta Store" />
+            </div>
+            <div class="field">
+              <label for="teamPhone" data-i18n="lblTeamPhone">Contact Mobile (Optional)</label>
+              <input id="teamPhone" type="tel" maxlength="15" placeholder="e.g. 9876543210" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ================================================================
+         PAGE 2: MONTHLY DASHBOARD, BALANCES & EXPORT
+         ================================================================ -->
+    <section id="page-dashboard" class="app-page">
+      <div class="dash-header">
+        <div>
+          <h2><svg class="ico-svg lg" viewBox="0 0 24 24"><use href="#i-chart"/></svg> <span data-i18n="dashTitle">Monthly Hisaab Dashboard</span></h2>
+          <p data-i18n="dashSub">Check working days, overtime, kharchi/advance given, and net payable balance for each worker.</p>
+        </div>
+        <div class="dash-controls">
+          <input id="dashMonthInput" type="month" class="select-compact" aria-label="Select month" />
+          <input id="dashSearch" type="search" class="select-compact" placeholder="Search worker..." aria-label="Search dashboard worker" />
+          <button id="exportCsvBtn" type="button" class="btn btn-sm">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-download"/></svg> Export CSV
+          </button>
+          <button id="printDashBtn" type="button" class="btn btn-sm">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-print"/></svg> Print Summary
+          </button>
+          <button id="clearAllDataBtn" type="button" class="btn btn-danger btn-sm">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg> Clear Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Monthly KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card primary">
+          <span class="kpi-lbl" data-i18n="dKpiDays">Total Work Days</span>
+          <span id="dashManDays" class="kpi-val">0</span>
+          <span id="dashWorkersSub" class="kpi-sub">0 workers</span>
+        </div>
+        <div class="kpi-card present">
+          <span class="kpi-lbl" data-i18n="dKpiEarned">Total Earned</span>
+          <span id="dashGrossEarned" class="kpi-val">&#8377;0</span>
+          <span id="dashOtSub" class="kpi-sub">0 hrs overtime</span>
+        </div>
+        <div class="kpi-card half">
+          <span class="kpi-lbl" data-i18n="dKpiAdv">Kharchi / Advance</span>
+          <span id="dashTotalAdv" class="kpi-val">&#8377;0</span>
+          <span id="dashAdvCountSub" class="kpi-sub">0 entries</span>
+        </div>
+        <div class="kpi-card absent">
+          <span class="kpi-lbl" data-i18n="dKpiNet">Net Balance Payable</span>
+          <span id="dashNetPayable" class="kpi-val">&#8377;0</span>
+          <span id="dashNetSub" class="kpi-sub">Earned minus advance</span>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="dash-grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Last 7 Days Wage Total</h2>
+            <span class="step-tag">Daily Trend</span>
+          </div>
+          <div class="card-body">
+            <div id="dailyBarChart" class="bar-chart"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Attendance Breakdown</h2>
+            <span class="step-tag" id="dashMonthLabel">This Month</span>
+          </div>
+          <div class="card-body">
+            <div id="attBreakdown" class="cat-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Worker-wise Monthly Settlement Table -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-head">
+          <h2>Worker-Wise Monthly Summary</h2>
+          <button type="button" class="btn btn-primary btn-sm no-print" id="dashAddWorkerBtn">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg> Add Worker
+          </button>
+        </div>
+        <div id="monthlyTableWrap" class="table-wrap"></div>
+      </div>
+
+      <!-- Advance / Kharchi Entries Log for Selected Month -->
+      <div class="card">
+        <div class="card-head">
+          <h2><svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-wallet"/></svg> Kharchi / Advance Log (Selected Month)</h2>
+          <span class="step-tag" id="advMonthCountTag">0 Entries</span>
+        </div>
+        <div id="advanceHistoryWrap" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 3: SIMPLE GUIDE, TERMS & FORMULAS
+         ================================================================ -->
+    <section id="page-guide" class="app-page">
+      <div class="dash-header">
+        <div>
+          <h2><svg class="ico-svg lg" viewBox="0 0 24 24"><use href="#i-book"/></svg> How to Use CrewLog &amp; Wage Math</h2>
+          <p>Plain-language guide so contractors, shop owners, and workers can verify every calculation cleanly.</p>
+        </div>
+      </div>
+
+      <div class="step-list">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <strong>Add Your Workers Once</strong>
+          <p>Enter name, role (Mistri, Helper, Staff), daily wage rate (dihadi), and optional overtime rate per hour.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <strong>Mark Daily Attendance</strong>
+          <p>Tap <strong>P</strong> (Present), <strong>H</strong> (Half-Day), or <strong>A</strong> (Absent). Add extra OT hours or cash/UPI kharchi whenever given.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <strong>Share or Print Monthly Slip</strong>
+          <p>Open any worker's <strong>Slip</strong> to see days worked, total earned, advances deducted, and send cleanly on WhatsApp or print A4 PDF.</p>
+        </div>
+      </div>
+
+      <div class="doc-grid">
+        <div class="card">
+          <div class="card-head"><h2>Simple Meaning of Each Button</h2></div>
+          <div class="card-body" style="gap:10px;">
+            <div class="formula-block">
+              <strong>P — Present (Full Day)</strong>
+              Counts as <strong>1.0 working day</strong> (100% of daily wage).
+            </div>
+            <div class="formula-block">
+              <strong>H — Half-Day (Aadha Din)</strong>
+              Counts as <strong>0.5 working day</strong> (half of daily wage).
+            </div>
+            <div class="formula-block">
+              <strong>A — Absent (Chhutti / Gair-Hazir)</strong>
+              Counts as <strong>0 working day</strong> (&#8377;0 wage added for that date).
+            </div>
+            <div class="formula-block">
+              <strong>OT (Overtime Hours) &amp; Kharchi (Advance)</strong>
+              OT adds extra hourly pay on top of daily wage. Kharchi / Advance is cash or UPI paid early and gets subtracted from final payable balance.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Exact Calculation Formula</h2></div>
+          <div class="card-body" style="gap:10px;">
+            <div class="formula-block">
+              <strong>Monthly Pay Calculation</strong>
+              Work Days = (Present &times; 1) + (Half-Days &times; 0.5)<br />
+              Attendance Pay = Work Days &times; Daily Wage<br />
+              Overtime Pay = Total OT Hours &times; Hourly OT Rate<br />
+              Total Earned = Attendance Pay + Overtime Pay<br />
+              <strong>Net Balance = Total Earned &minus; Total Kharchi / Advance</strong>
+            </div>
+            <div class="info-note">
+              If <strong>Net Balance</strong> is negative (shown in red), it means advance taken exceeds wages earned so far for that month.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Who Uses CrewLog?</h2></div>
+          <div class="card-body">
+            <ul class="legal-list">
+              <li><strong>Small Contractors &amp; Masons:</strong> Quick daily haajri and kharchi tracking for 3–30 site workers.</li>
+              <li><strong>Shops, Godowns &amp; Workshops:</strong> Simple helper/staff attendance and advance balance without heavy HR software.</li>
+              <li><strong>Homeowners Building a House:</strong> Keep an honest daily log of labour shifts and payments made.</li>
+            </ul>
+            <div class="info-note">
+              <strong>Tip:</strong> Export a <strong>CSV backup</strong> from the Dashboard once a week so your records stay safe even if you switch phones or clear browser cache.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Common Questions (FAQ)</h2></div>
+          <div class="card-body" style="gap:10px;">
+            <details class="faq-item" open>
+              <summary>Where is my attendance &amp; kharchi data stored?</summary>
+              <p>Everything stays strictly inside your own device's browser. Nothing is sent to any external server, and no login or phone OTP is required.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Is CrewLog an official PF / ESI / government payroll register?</summary>
+              <p>No. CrewLog is an informal notebook-style tracker and rough pay slip tool. Employers covered by labour laws should maintain official statutory registers and compliance records separately.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can I change a past date's attendance or delete a wrong advance?</summary>
+              <p>Yes. Pick any past date using the calendar bar to update attendance/OT, or open the worker's <strong>Kharchi</strong> button to view and delete advance entries.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 4: ABOUT, TERMS & PRIVACY
+         ================================================================ -->
+    <section id="page-legal" class="app-page">
+      <div class="dash-header">
+        <div>
+          <h2><svg class="ico-svg lg" viewBox="0 0 24 24"><use href="#i-shield"/></svg> About, Terms of Use &amp; Privacy</h2>
+          <p>Updated December 2026 &bull; Clear rules to keep CrewLog transparent, respectful, and reliable.</p>
+        </div>
+      </div>
+
+      <div class="doc-grid">
+        <div class="card">
+          <div class="card-head"><h2>About CrewLog</h2></div>
+          <div class="card-body">
+            <p style="font-size:13.5px;color:var(--text-soft);">
+              <strong>CrewLog</strong> is a free, browser-based attendance and advance tracker created by <strong>Sahil Ansari</strong> under <strong>RebWell Co.</strong> as part of the <strong>Reb ToolBox</strong> suite. It helps small teams, contractors, and shopkeepers keep clear daily records without monthly fees or account signups.
+            </p>
+            <div class="info-note">
+              <strong>Support &amp; Feedback:</strong> Reach out on <a href="https://t.me/rebtoolbox_in" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700;text-decoration:underline;">Telegram (@rebtoolbox_in)</a> or view the public repository on <a href="https://github.com/Sahilansari-ui/crewlog" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700;text-decoration:underline;">GitHub</a>.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Disclaimer &amp; Acceptable Use</h2></div>
+          <div class="card-body">
+            <ul class="legal-list">
+              <li><strong>Informal Record Tool:</strong> CrewLog is a personal digital register for convenience only — it does not calculate PF, ESI, professional tax, bonus, TDS, or statutory deductions.</li>
+              <li><strong>Not a Legal Payroll Certificate:</strong> Printed slips are informal summaries, not statutory wage slips or government labour compliance documents.</li>
+              <li><strong>Fair &amp; Honest Use:</strong> Do not falsify attendance, wage rates, or advance entries to underpay workers or mislead anyone during a payment dispute.</li>
+              <li><strong>Verify Entries:</strong> Both employer and worker should review dates, wages, overtime, and cash advances before final settlement.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Terms &amp; Conditions</h2></div>
+          <div class="card-body">
+            <ul class="legal-list">
+              <li>Use CrewLog strictly for lawful record-keeping and personal/small-team planning.</li>
+              <li>Because data lives only in your browser, you are responsible for taking periodic CSV backups before clearing cache or changing devices.</li>
+              <li>To the fullest extent permitted by applicable law, RebWell Co. and the creator shall not be liable for lost local records, wage calculation mistakes, or payment disputes.</li>
+              <li>Applicable minimum-wage and labour rules vary by state and sector; consult a qualified advisor if your business has statutory payroll requirements.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Privacy Policy</h2></div>
+          <div class="card-body">
+            <ul class="legal-list">
+              <li><strong>No Login / No Tracking Form:</strong> We do not require email, OTP, Aadhaar, bank account numbers, or passwords.</li>
+              <li><strong>Device-Only Storage:</strong> Worker names, attendance logs, advance records, theme, and language stay solely inside your browser on this device.</li>
+              <li><strong>User Control:</strong> Delete any worker, remove any kharchi entry, export a CSV file, or wipe all data anytime from the Dashboard.</li>
+              <li><strong>External Links &amp; Hosting:</strong> Hosted statically on GitHub Pages. Opening external links (WhatsApp or Telegram) or optional future ads is governed by those providers' own privacy policies.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADSTERRA SLOT (hidden until real code is pasted & "has-ad" added) -->
+    <section class="ad-slot" aria-label="Sponsored">
+      <div class="ad-label">Sponsored</div>
+      <!-- PASTE REAL ADSTERRA NATIVE BANNER CODE BELOW & ADD "has-ad" TO CLASS ABOVE -->
+    </section>
+
+    <!-- CLEAN FOOTER -->
+    <footer class="app-footer">
+      <div>
+        <strong>CrewLog</strong> &bull; Free Attendance &amp; Advance Tool by <strong>Sahil Ansari (RebWell Co.)</strong><br />
+        <span>Informal register &amp; slip only — not an official PF/ESI/government payroll record.</span>
+      </div>
+      <div class="footer-links">
+        <button type="button" data-goto-page="guide">Guide</button>
+        <button type="button" data-goto-page="legal">Terms &amp; Privacy</button>
+        <a href="https://sahilansari-ui.github.io/" target="_blank" rel="noopener">Reb ToolBox</a>
+        <a href="https://sahilansari-ui.github.io/buildcalc/" target="_blank" rel="noopener">BuildCalc Pro</a>
+        <a href="https://sahilansari-ui.github.io/notepress/" target="_blank" rel="noopener">NotePress</a>
+        <a href="https://sahilansari-ui.github.io/sarkariphotoresizer/" target="_blank" rel="noopener">Photo Resizer</a>
+        <a href="https://t.me/rebtoolbox_in" target="_blank" rel="noopener">Feedback (Telegram)</a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- ================================================================
+       MODAL 1: ADD / EDIT WORKER
+       ================================================================ -->
+  <div id="workerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="workerModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="workerModalTitle">
+          <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-users"/></svg>
+          <span id="workerModalTitleText">Add Worker</span>
+        </h3>
+        <button id="wkCloseIconBtn" type="button" class="btn btn-icon btn-sm" aria-label="Close">
+          <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <form id="workerForm" novalidate>
+        <div class="modal-body">
+          <input id="wkEditId" type="hidden" value="" />
+          <div class="field">
+            <label for="wkName">Worker Name *</label>
+            <input id="wkName" type="text" required maxlength="60" placeholder="e.g. Rajesh Kumar" />
+          </div>
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="wkRole">Role / Work</label>
+              <input id="wkRole" type="text" maxlength="40" placeholder="e.g. Mistri / Helper / Staff" />
+            </div>
+            <div class="field">
+              <label for="wkPhone">WhatsApp Mobile (Optional)</label>
+              <input id="wkPhone" type="tel" maxlength="15" placeholder="10-digit number" />
+            </div>
+          </div>
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="wkDailyWage">Daily Wage / Dihadi (&#8377;) *</label>
+              <input id="wkDailyWage" type="number" min="0" step="1" required placeholder="e.g. 600" />
+            </div>
+            <div class="field">
+              <label for="wkOtRate">Overtime Rate (&#8377; / Hour)</label>
+              <input id="wkOtRate" type="number" min="0" step="1" placeholder="e.g. 80" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="wkNote">Note (Optional)</label>
+            <input id="wkNote" type="text" maxlength="80" placeholder="e.g. Morning 9 AM - 6 PM shift" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button id="wkDeleteBtn" type="button" class="btn btn-danger" style="margin-right:auto;display:none;">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg> Delete Worker
+          </button>
+          <button id="wkCancelBtn" type="button" class="btn">Cancel</button>
+          <button id="wkSaveBtn" type="submit" class="btn btn-primary">Save Worker</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL 2: ADVANCE / KHARCHI ENTRY & HISTORY
+       ================================================================ -->
+  <div id="advanceModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="advModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="advModalTitle">
+          <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-wallet"/></svg>
+          <span id="advModalTitleText">Kharchi / Advance</span>
+        </h3>
+        <button id="advCloseIconBtn" type="button" class="btn btn-icon btn-sm" aria-label="Close">
+          <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input id="advWorkerId" type="hidden" value="" />
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="advDate">Date *</label>
+            <input id="advDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="advAmount">Amount (&#8377;) *</label>
+            <input id="advAmount" type="number" min="1" step="1" placeholder="e.g. 500" />
+          </div>
+        </div>
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="advMode">Payment Mode</label>
+            <select id="advMode">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank">Bank Transfer</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="advNote">Reason / Note (Optional)</label>
+            <input id="advNote" type="text" maxlength="60" placeholder="e.g. Ration / Petrol" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button id="advSaveBtn" type="button" class="btn btn-primary">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg> Add Advance Entry
+          </button>
+        </div>
+
+        <div style="border-top:1px solid var(--line);padding-top:12px;">
+          <strong style="font-size:13px;display:block;margin-bottom:8px;">Entries for This Worker</strong>
+          <div id="advHistoryList" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="advCloseBtn" type="button" class="btn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL 3: PRINTABLE SALARY / HISAAB SLIP
+       ================================================================ -->
+  <div id="slipModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="slipModalTitle">
+    <div class="modal-box wide">
+      <div class="modal-head">
+        <h3 id="slipModalTitle">
+          <svg class="ico-svg" viewBox="0 0 24 24"><use href="#i-doc"/></svg>
+          <span>Monthly Hisaab Slip</span>
+        </h3>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input id="slipMonthInput" type="month" class="select-compact" aria-label="Slip month" />
+          <button id="slipCloseIconBtn" type="button" class="btn btn-icon btn-sm" aria-label="Close">
+            <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body" style="background:var(--surface-3);">
+        <div id="slipSheet" class="slip-sheet"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="slipCloseBtn" type="button" class="btn" style="margin-right:auto;">Close</button>
+        <button id="slipCopyBtn" type="button" class="btn">
+          <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-copy"/></svg> Copy Text
+        </button>
+        <button id="slipWaBtn" type="button" class="btn btn-success">
+          <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-msg"/></svg> WhatsApp
+        </button>
+        <button id="slipPrintBtn" type="button" class="btn btn-primary">
+          <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-print"/></svg> Print / PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js?v=1"></script>
+</body>
+</html>
