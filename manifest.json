@@ -1,16 +1,16 @@
 {
-  "name": "CrewLog — Worker Attendance, Advance & Salary Slip",
-  "short_name": "CrewLog",
-  "description": "Free, no-login daily attendance (Present/Half/Absent), overtime, advance/kharchi tracker & printable salary slip for small teams and contractors.",
+  "name": "HaajriBook — Staff Attendance, Kharchi & Salary Slip",
+  "short_name": "HaajriBook",
+  "description": "Simple, free daily staff attendance (P/H/A/Off), overtime, advance/kharchi tracker and clean WhatsApp salary slips.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f3f6fa",
-  "theme_color": "#1d4ed8",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0f766e",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%231d4ed8'/%3E%3Ctext x='256' y='310' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='185' font-weight='800'%3ECL%3C/text%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='116' fill='%230f766e'/%3E%3Ctext x='256' y='312' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='186' font-weight='800'%3EHB%3C/text%3E%3C/svg%3E",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
