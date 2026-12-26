@@ -1,6 +1,6 @@
 /* =====================================================================
-   CrewLog v1 — Attendance (P/H/A/OT), Kharchi/Advance & Salary Slip Engine
-   Zero login • Private localStorage • DD/MM/YYYY • EN / HI / Hinglish
+   HaajriBook v2 — Staff Attendance (P/H/A/O/OT), Kharchi & Clean Slip
+   Uses same storage key (crewlog_data_v1) so existing staff stays safe
    ===================================================================== */
 (function () {
   "use strict";
@@ -10,108 +10,107 @@
   const LANG_KEY = "crewlog_lang_v1";
 
   let state = loadState();
-  let activePage = "attendance";
+  let activeView = "home";
   let activeLang = "en";
-  let selectedDate = localDateStr();
-  let selectedMonth = selectedDate.slice(0, 7);
+  let selectedMonth = localDateStr().slice(0, 7);
+  let todayDate = localDateStr();
+  let activeWorkerId = null;
   let activeSlipWorkerId = null;
+  let advFilterDateOnly = null;
   let deferredInstallPrompt = null;
 
-  /* ---------- LANGUAGE DICTIONARY (EN / HI / HINGLISH) ---------- */
+  /* ---------- LANGUAGE DICTIONARY ---------- */
   const I18N = {
     en: {
-      brandSub: "Attendance, Advance & Slip",
-      installApp: "Install",
-      allTools: "Tools",
-      navAtt: "Attendance",
-      navDash: "Dashboard",
-      navGuide: "Guide",
-      navLegal: "Legal",
-      heroTitle: "Simple Worker Attendance & Advance Register",
-      heroSub: "Mark Present (P), Half-Day (H), Absent (A), add Overtime hours or Kharchi/Advance in seconds, and share clean monthly salary slips on WhatsApp.",
+      brandSub: "Daily Staff & Wage",
+      installApp: "App",
+      navStaff: "Staff",
+      navToday: "Today",
+      navKharchi: "Kharchi",
+      navMore: "More",
+      heroBalanceLbl: "Net Balance Payable",
+      heroDaysLbl: "Work Days",
+      heroEarnedLbl: "Total Earned",
+      heroAdvLbl: "Kharchi Paid",
+      btnAddStaff: "Add Staff",
+      secTapStaff: "Tap any staff to open full month",
+      secTrend: "Last 7 Days Wage",
+      btnClearMo: "Clear Month",
+      colDate: "Date",
+      colAdv: "Adv",
       btnToday: "Today",
-      btnMarkAll: "All Present",
-      btnShareApp: "Share",
-      btnAddWorker: "Add Worker",
-      kpiPresentLbl: "Present (Full)",
-      kpiHalfLbl: "Half-Day",
-      kpiAbsentLbl: "Absent",
-      kpiPayLbl: "Day Wage",
-      teamListHead: "Team / Staff Register",
-      siteHead: "Optional: Shop / Contractor Name (Shown on Slips)",
-      btnSaveDetails: "Save Name",
-      lblTeamName: "Shop / Site / Contractor Name",
-      lblTeamPhone: "Contact Mobile (Optional)",
-      dashTitle: "Monthly Hisaab Dashboard",
-      dashSub: "Check working days, overtime, kharchi/advance given, and net payable balance for each worker.",
-      dKpiDays: "Total Work Days",
-      dKpiEarned: "Total Earned",
-      dKpiAdv: "Kharchi / Advance",
-      dKpiNet: "Net Balance Payable"
+      btnAllP: "All P",
+      btnAddKharchi: "Add Kharchi",
+      secKharchiLog: "Monthly Kharchi Book",
+      secBiz: "Shop / Site Name (For Receipt Slip)",
+      lblBizName: "Business / Site Name",
+      lblBizPhone: "Mobile (Optional)",
+      btnSaveBiz: "Save Details",
+      secData: "Backup & Actions",
+      secGuide: "How to Use & Legal",
+      dockNetLbl: "Net Payable"
     },
     hi: {
-      brandSub: "हाजिरी, खर्ची व सैलरी स्लिप",
-      installApp: "इंस्टॉल",
-      allTools: "टूल्स",
-      navAtt: "हाजिरी",
-      navDash: "डैशबोर्ड",
-      navGuide: "गाइड",
-      navLegal: "नियम",
-      heroTitle: "आसान मिस्त्री / लेबर हाजिरी और खर्ची रजिस्टर",
-      heroSub: "एक टैप में Present (P), Half-Day (H), Absent (A), ओवरटाइम और एडवांस/खर्ची लिखें, और व्हाट्सएप पर साफ मासिक पर्ची भेजें।",
+      brandSub: "दैनिक हाजिरी व हिसाब",
+      installApp: "ऐप",
+      navStaff: "स्टाफ",
+      navToday: "आज",
+      navKharchi: "खर्ची",
+      navMore: "अधिक",
+      heroBalanceLbl: "बाकी देय रकम",
+      heroDaysLbl: "काम के दिन",
+      heroEarnedLbl: "कुल कमाई",
+      heroAdvLbl: "दी गई खर्ची",
+      btnAddStaff: "स्टाफ जोड़ें",
+      secTapStaff: "पूरा महीना खोलने के लिए नाम पर टैप करें",
+      secTrend: "पिछले 7 दिन की दिहाड़ी",
+      btnClearMo: "महीना साफ करें",
+      colDate: "तारीख",
+      colAdv: "खर्ची",
       btnToday: "आज",
-      btnMarkAll: "सभी Present",
-      btnShareApp: "शेयर",
-      btnAddWorker: "वर्कर जोड़ें",
-      kpiPresentLbl: "Present (पूरा दिन)",
-      kpiHalfLbl: "Half-Day (आधा दिन)",
-      kpiAbsentLbl: "Absent (छुट्टी)",
-      kpiPayLbl: "आज की दिहाड़ी",
-      teamListHead: "टीम / स्टाफ हाजिरी लिस्ट",
-      siteHead: "वैकल्पिक: दुकान / साइट / ठेकेदार का नाम (स्लिप पर दिखेगा)",
-      btnSaveDetails: "नाम सेव करें",
-      lblTeamName: "दुकान / साइट / ठेकेदार का नाम",
-      lblTeamPhone: "संपर्क मोबाइल (वैकल्पिक)",
-      dashTitle: "मासिक हिसाब डैशबोर्ड",
-      dashSub: "हर वर्कर के काम के दिन, ओवरटाइम, दी गई खर्ची और बाकी बकाया रकम देखें।",
-      dKpiDays: "कुल काम के दिन",
-      dKpiEarned: "कुल कमाई",
-      dKpiAdv: "खर्ची / एडवांस",
-      dKpiNet: "बाकी देय रकम"
+      btnAllP: "सभी P",
+      btnAddKharchi: "खर्ची जोड़ें",
+      secKharchiLog: "मासिक खर्ची खाता",
+      secBiz: "दुकान / साइट नाम (पर्ची के लिए)",
+      lblBizName: "व्यापार / साइट का नाम",
+      lblBizPhone: "मोबाइल (वैकल्पिक)",
+      btnSaveBiz: "सेव करें",
+      secData: "बैकअप व अन्य",
+      secGuide: "इस्तेमाल व नियम",
+      dockNetLbl: "बाकी रकम"
     },
     hinglish: {
-      brandSub: "Haajri, Kharchi & Slip",
-      installApp: "Install",
-      allTools: "Tools",
-      navAtt: "Haajri",
-      navDash: "Dashboard",
-      navGuide: "Guide",
-      navLegal: "Legal",
-      heroTitle: "Aasaan Mistri / Staff Haajri & Kharchi Register",
-      heroSub: "1-tap mein Present (P), Half-Day (H), Absent (A), Overtime aur Advance/Kharchi likho, aur WhatsApp par saaf monthly hisaab slip bhejo.",
+      brandSub: "Daily Staff & Hisaab",
+      installApp: "App",
+      navStaff: "Staff",
+      navToday: "Aaj",
+      navKharchi: "Kharchi",
+      navMore: "More",
+      heroBalanceLbl: "Baaki Payable Balance",
+      heroDaysLbl: "Kaam Ke Din",
+      heroEarnedLbl: "Total Kamai",
+      heroAdvLbl: "Kharchi Di",
+      btnAddStaff: "Staff Jodo",
+      secTapStaff: "Full month kholne ke liye kisi staff par tap karo",
+      secTrend: "Pichhle 7 Din Ki Dihadi",
+      btnClearMo: "Clear Month",
+      colDate: "Date",
+      colAdv: "Kharchi",
       btnToday: "Aaj",
-      btnMarkAll: "Sab Present",
-      btnShareApp: "Share",
-      btnAddWorker: "Worker Jodo",
-      kpiPresentLbl: "Present (Full)",
-      kpiHalfLbl: "Half-Day",
-      kpiAbsentLbl: "Absent",
-      kpiPayLbl: "Din Ki Dihadi",
-      teamListHead: "Team / Staff Haajri List",
-      siteHead: "Optional: Dukaan / Site / Contractor Name (Slip par dikhega)",
-      btnSaveDetails: "Name Save",
-      lblTeamName: "Dukaan / Site / Contractor Name",
-      lblTeamPhone: "Contact Mobile (Optional)",
-      dashTitle: "Monthly Hisaab Dashboard",
-      dashSub: "Har worker ke kaam ke din, overtime, kharchi/advance aur baaki payable balance dekho.",
-      dKpiDays: "Total Kaam Ke Din",
-      dKpiEarned: "Total Kamai",
-      dKpiAdv: "Kharchi / Advance",
-      dKpiNet: "Baaki Balance"
+      btnAllP: "Sab P",
+      btnAddKharchi: "Kharchi Jodo",
+      secKharchiLog: "Monthly Kharchi Book",
+      secBiz: "Dukaan / Site Name (Slip Ke Liye)",
+      lblBizName: "Shop / Site Name",
+      lblBizPhone: "Mobile (Optional)",
+      btnSaveBiz: "Save Karo",
+      secData: "Backup & Actions",
+      secGuide: "Kaise Use Karein & Legal",
+      dockNetLbl: "Baaki Balance"
     }
   };
 
-  /* ---------- SAFE HELPERS ---------- */
+  /* ---------- HELPERS ---------- */
   const $ = (id) => document.getElementById(id);
   const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
 
@@ -142,7 +141,7 @@
     return `${sign}₹${abs}`;
   }
 
-  function fmtDays(val) {
+  function fmtNum(val) {
     const n = Number(val) || 0;
     return Number.isInteger(n) ? String(n) : n.toFixed(1);
   }
@@ -155,31 +154,43 @@
   }
 
   function shiftDate(iso, deltaDays) {
-    const parts = String(iso || localDateStr()).split("-").map(Number);
-    const d = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+    const [y, m, day] = String(iso || localDateStr()).split("-").map(Number);
+    const d = new Date(y, (m || 1) - 1, day || 1);
     d.setDate(d.getDate() + deltaDays);
     return localDateStr(d);
+  }
+
+  function shiftMonth(ym, delta) {
+    const [y, m] = String(ym || localDateStr().slice(0, 7)).split("-").map(Number);
+    const d = new Date(y, (m || 1) - 1 + delta, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function daysInMonth(ym) {
+    const [y, m] = ym.split("-").map(Number);
+    return new Date(y, m, 0).getDate();
   }
 
   function formatINDate(iso) {
     if (!iso || typeof iso !== "string") return "";
     const parts = iso.split("-");
-    if (parts.length !== 3) return iso;
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
   }
 
-  function formatMonthLabel(ym) {
+  function formatMonthLabel(ym, shortMon = false) {
     if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || "";
     const [y, m] = ym.split("-").map(Number);
-    const d = new Date(y, m - 1, 1);
-    return d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+    return new Date(y, m - 1, 1).toLocaleDateString("en-IN", {
+      month: shortMon ? "short" : "long",
+      year: "numeric"
+    });
   }
 
   function initials(name) {
-    const words = String(name || "W").trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return "W";
-    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-    return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+    const parts = String(name || "S").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "S";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
   function showToast(msg) {
@@ -188,7 +199,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => el.classList.remove("show"), 2600);
+    showToast._timer = setTimeout(() => el.classList.remove("show"), 2500);
   }
 
   function copyTextSafe(text) {
@@ -220,29 +231,24 @@
       : `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
 
-  /* ---------- STATE LOAD / SAVE ---------- */
+  /* ---------- STORAGE (SAME KEY AS v1) ---------- */
   function defaultState() {
-    return {
-      meta: { teamName: "", teamPhone: "" },
-      workers: [],
-      attendance: {},
-      advances: []
-    };
+    return { meta: { teamName: "", teamPhone: "" }, workers: [], attendance: {}, advances: [] };
   }
 
   function loadState() {
     try {
       const raw = localStorage.getItem(DATA_KEY);
       if (!raw) return defaultState();
-      const parsed = JSON.parse(raw);
+      const p = JSON.parse(raw);
       return {
-        meta: parsed && parsed.meta ? {
-          teamName: String(parsed.meta.teamName || ""),
-          teamPhone: String(parsed.meta.teamPhone || "")
-        } : { teamName: "", teamPhone: "" },
-        workers: Array.isArray(parsed && parsed.workers) ? parsed.workers : [],
-        attendance: (parsed && parsed.attendance && typeof parsed.attendance === "object") ? parsed.attendance : {},
-        advances: Array.isArray(parsed && parsed.advances) ? parsed.advances : []
+        meta: {
+          teamName: String((p && p.meta && p.meta.teamName) || ""),
+          teamPhone: String((p && p.meta && p.meta.teamPhone) || "")
+        },
+        workers: Array.isArray(p && p.workers) ? p.workers : [],
+        attendance: p && p.attendance && typeof p.attendance === "object" ? p.attendance : {},
+        advances: Array.isArray(p && p.advances) ? p.advances : []
       };
     } catch (_) {
       return defaultState();
@@ -253,25 +259,22 @@
     try {
       localStorage.setItem(DATA_KEY, JSON.stringify(state));
     } catch (_) {
-      showToast("Storage full — please export CSV and clear old logs.");
+      showToast("Storage full — export CSV and clear old entries.");
     }
-    if ($("navWorkerCount")) $("navWorkerCount").textContent = String(state.workers.length);
   }
 
-  function getWorkerById(id) {
+  function getWorker(id) {
     return state.workers.find((w) => w.id === id) || null;
   }
 
-  function getDayRecord(dateStr, workerId) {
-    const day = state.attendance[dateStr];
-    if (!day || !day[workerId]) return { status: "", ot: 0 };
-    return {
-      status: day[workerId].status || "",
-      ot: Math.max(0, Number(day[workerId].ot) || 0)
-    };
+  function getDayRec(dateStr, workerId) {
+    const rec = state.attendance[dateStr] && state.attendance[dateStr][workerId];
+    return rec
+      ? { status: rec.status || "", ot: Math.max(0, Number(rec.ot) || 0) }
+      : { status: "", ot: 0 };
   }
 
-  function setDayRecord(dateStr, workerId, status, ot) {
+  function setDayRec(dateStr, workerId, status, ot) {
     if (!state.attendance[dateStr]) state.attendance[dateStr] = {};
     const cleanOt = Math.max(0, Number(ot) || 0);
     if (!status && cleanOt === 0) {
@@ -291,72 +294,42 @@
     return { base, otPay, total: base + otPay };
   }
 
-  function calcWorkerMonth(worker, ym) {
-    let pCount = 0;
-    let hCount = 0;
-    let aCount = 0;
-    let otHours = 0;
-    let basePay = 0;
-    let otPay = 0;
-    const dayEntries = [];
+  function workerAdvOnDate(workerId, dateStr) {
+    return state.advances
+      .filter((a) => a.workerId === workerId && a.date === dateStr)
+      .reduce((s, a) => s + (Number(a.amount) || 0), 0);
+  }
 
+  function calcWorkerMonth(worker, ym) {
+    let pCount = 0, hCount = 0, aCount = 0, oCount = 0;
+    let otHours = 0, basePay = 0, otPay = 0;
     const prefix = ym + "-";
     const wage = Math.max(0, Number(worker.dailyWage) || 0);
     const otRate = Math.max(0, Number(worker.otRate) || 0);
 
-    Object.keys(state.attendance)
-      .filter((d) => d.startsWith(prefix))
-      .sort()
-      .forEach((d) => {
-        const rec = state.attendance[d] && state.attendance[d][worker.id];
-        if (!rec) return;
-        const st = rec.status || "";
-        const ot = Math.max(0, Number(rec.ot) || 0);
-        if (!st && ot === 0) return;
-
-        if (st === "P") pCount += 1;
-        else if (st === "H") hCount += 1;
-        else if (st === "A") aCount += 1;
-        otHours += ot;
-
-        const dBase = st === "P" ? wage : st === "H" ? wage * 0.5 : 0;
-        const dOt = ot * otRate;
-        basePay += dBase;
-        otPay += dOt;
-        dayEntries.push({ date: d, status: st, ot, earned: dBase + dOt });
-      });
+    Object.keys(state.attendance).forEach((d) => {
+      if (!d.startsWith(prefix)) return;
+      const rec = state.attendance[d] && state.attendance[d][worker.id];
+      if (!rec) return;
+      const st = rec.status || "";
+      const ot = Math.max(0, Number(rec.ot) || 0);
+      if (st === "P") { pCount += 1; basePay += wage; }
+      else if (st === "H") { hCount += 1; basePay += wage * 0.5; }
+      else if (st === "A") { aCount += 1; }
+      else if (st === "O") { oCount += 1; }
+      otHours += ot;
+      otPay += ot * otRate;
+    });
 
     const advItems = state.advances
       .filter((a) => a.workerId === worker.id && String(a.date || "").startsWith(prefix))
       .sort((x, y) => String(x.date).localeCompare(String(y.date)));
-
     const totalAdv = advItems.reduce((s, a) => s + (Number(a.amount) || 0), 0);
     const workDays = pCount + hCount * 0.5;
     const gross = basePay + otPay;
     const net = gross - totalAdv;
 
-    return {
-      worker,
-      ym,
-      pCount,
-      hCount,
-      aCount,
-      workDays,
-      otHours,
-      basePay,
-      otPay,
-      gross,
-      advItems,
-      totalAdv,
-      net,
-      dayEntries
-    };
-  }
-
-  function workerAdvForDate(workerId, dateStr) {
-    return state.advances
-      .filter((a) => a.workerId === workerId && a.date === dateStr)
-      .reduce((s, a) => s + (Number(a.amount) || 0), 0);
+    return { worker, ym, pCount, hCount, aCount, oCount, workDays, otHours, basePay, otPay, gross, advItems, totalAdv, net };
   }
 
   /* ---------- THEME & LANGUAGE ---------- */
@@ -365,11 +338,11 @@
     document.documentElement.setAttribute("data-theme", mode);
     const btn = $("themeToggleBtn");
     if (btn) {
-      btn.innerHTML = `<svg class="ico-svg" viewBox="0 0 24 24"><use href="${mode === "dark" ? "#i-sun" : "#i-moon"}"/></svg>`;
-      btn.setAttribute("title", mode === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode");
+      btn.innerHTML = `<svg class="ico" viewBox="0 0 24 24"><use href="${mode === "dark" ? "#i-sun" : "#i-moon"}"/></svg>`;
+      btn.title = mode === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode";
     }
     const meta = $("metaThemeColor");
-    if (meta) meta.setAttribute("content", mode === "dark" ? "#0f172a" : "#1d4ed8");
+    if (meta) meta.setAttribute("content", mode === "dark" ? "#0b1211" : "#0f766e");
     try { localStorage.setItem(THEME_KEY, mode); } catch (_) {}
   }
 
@@ -384,377 +357,345 @@
       $("langSelect").value = activeLang;
     }
     try { localStorage.setItem(LANG_KEY, activeLang); } catch (_) {}
-    renderAttendancePage();
-    if (activePage === "dashboard") renderDashboard();
+    renderActiveView();
   }
 
-  /* ---------- PAGE NAVIGATION ---------- */
-  function switchPage(pageName) {
-    const valid = ["attendance", "dashboard", "guide", "legal"];
-    activePage = valid.includes(pageName) ? pageName : "attendance";
+  /* ---------- VIEW SWITCHER ---------- */
+  function switchView(viewName, workerId) {
+    const valid = ["home", "worker", "today", "kharchi", "more"];
+    activeView = valid.includes(viewName) ? viewName : "home";
+    if (activeView === "worker" && workerId) activeWorkerId = workerId;
 
-    document.querySelectorAll(".app-page").forEach((sec) => {
-      sec.classList.toggle("active", sec.id === `page-${activePage}`);
+    document.body.classList.toggle("in-worker-view", activeView === "worker");
+
+    document.querySelectorAll(".view").forEach((v) => {
+      v.classList.toggle("active", v.id === `view-${activeView}`);
     });
-    document.querySelectorAll(".page-tab").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-page") === activePage);
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      const navTarget = activeView === "worker" ? "home" : activeView;
+      btn.classList.toggle("active", btn.getAttribute("data-view") === navTarget);
     });
 
-    if (activePage === "dashboard") renderDashboard();
-    else if (activePage === "attendance") renderAttendancePage();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    renderActiveView();
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 
-  /* ---------- RENDER PAGE 1: ATTENDANCE ---------- */
-  function updateDaySummaryKPIs() {
-    let p = 0, h = 0, a = 0, unmarked = 0, totalPay = 0, totalOt = 0;
-
-    state.workers.forEach((w) => {
-      const rec = getDayRecord(selectedDate, w.id);
-      if (rec.status === "P") p += 1;
-      else if (rec.status === "H") h += 1;
-      else if (rec.status === "A") a += 1;
-      else unmarked += 1;
-
-      totalOt += rec.ot;
-      totalPay += calcDayPay(w, rec).total;
-    });
-
-    const todayAdv = state.advances
-      .filter((ad) => ad.date === selectedDate)
-      .reduce((s, ad) => s + (Number(ad.amount) || 0), 0);
-
-    $("kpiPresent").textContent = String(p);
-    $("kpiHalf").textContent = String(h);
-    $("kpiAbsent").textContent = String(a);
-    $("kpiTodayPay").textContent = fmtINR(totalPay);
-    $("kpiTodayPaySub").textContent = totalOt > 0 ? `Incl. ${fmtDays(totalOt)}h OT` : "Incl. overtime";
-
-    const todayStr = localDateStr();
-    let realTodayP = 0, realTodayWage = 0;
-    state.workers.forEach((w) => {
-      const r = getDayRecord(todayStr, w.id);
-      if (r.status === "P" || r.status === "H") realTodayP += r.status === "P" ? 1 : 0.5;
-      realTodayWage += calcDayPay(w, r).total;
-    });
-
-    if ($("miniTodayDate")) $("miniTodayDate").textContent = `Today (${formatINDate(todayStr)})`;
-    if ($("miniTodayPresent")) $("miniTodayPresent").textContent = `${fmtDays(realTodayP)} Work Days`;
-    if ($("miniTodayWage")) $("miniTodayWage").textContent = `${fmtINR(realTodayWage)} earned today`;
-    if ($("navWorkerCount")) $("navWorkerCount").textContent = String(state.workers.length);
-
-    const disp = formatINDate(selectedDate);
-    let summary = "";
-    if (!state.workers.length) {
-      summary = activeLang === "hi"
-        ? `<strong>सरल जानकारी:</strong> ऊपर <strong>वर्कर जोड़ें</strong> दबाकर अपनी टीम जोड़ें — फिर रोज़ <strong>P</strong>, <strong>H</strong>, या <strong>A</strong> दबाकर हाजिरी व खर्ची लिखें।`
-        : activeLang === "hinglish"
-          ? `<strong>Seedhi Baat:</strong> Upar <strong>Worker Jodo</strong> dabao ya demo team load karo — fir roz <strong>P / H / A</strong> dabakar haajri aur kharchi track karo.`
-          : `<strong>Simple Summary:</strong> Add your workers once, then tap <strong>P</strong>, <strong>H</strong>, or <strong>A</strong> daily to track attendance, overtime, and kharchi automatically.`;
-    } else if (activeLang === "hi") {
-      summary = `<strong>${escHtml(disp)} का सार:</strong> <strong>${p} Present</strong>, <strong>${h} Half-Day</strong>, <strong>${a} Absent</strong>${unmarked ? `, ${unmarked} बाकी` : ""}। आज की कुल दिहाड़ी करीब <strong>${fmtINR(totalPay)}</strong>${todayAdv ? ` और खर्ची/एडवांस <strong>${fmtINR(todayAdv)}</strong>` : ""}।`;
-    } else if (activeLang === "hinglish") {
-      summary = `<strong>${escHtml(disp)} ka Hisaab:</strong> <strong>${p} Present</strong>, <strong>${h} Half-Day</strong>, <strong>${a} Absent</strong>${unmarked ? `, ${unmarked} unmarked` : ""}. Total dihadi <strong>${fmtINR(totalPay)}</strong>${todayAdv ? ` aur aaj kharchi <strong>${fmtINR(todayAdv)}</strong>` : ""}.`;
-    } else {
-      summary = `<strong>Summary for ${escHtml(disp)}:</strong> <strong>${p} Present</strong>, <strong>${h} Half-Day</strong>, <strong>${a} Absent</strong>${unmarked ? `, ${unmarked} unmarked` : ""}. Total wage earned is <strong>${fmtINR(totalPay)}</strong>${todayAdv ? ` with <strong>${fmtINR(todayAdv)}</strong> kharchi/advance given` : ""}.`;
-    }
-    if ($("plainExplainText")) $("plainExplainText").innerHTML = summary;
+  function renderActiveView() {
+    if (activeView === "home") renderHome();
+    else if (activeView === "worker") renderWorkerView();
+    else if (activeView === "today") renderTodayView();
+    else if (activeView === "kharchi") renderKharchiView();
+    else if (activeView === "more") renderMoreView();
   }
 
-  function renderAttendancePage() {
-    if ($("attDateInput")) $("attDateInput").value = selectedDate;
-    if ($("attDateLabel")) $("attDateLabel").textContent = formatINDate(selectedDate);
-    if ($("teamName") && document.activeElement !== $("teamName")) $("teamName").value = state.meta.teamName || "";
-    if ($("teamPhone") && document.activeElement !== $("teamPhone")) $("teamPhone").value = state.meta.teamPhone || "";
-
-    updateDaySummaryKPIs();
-
-    const wrap = $("workerList");
-    if (!wrap) return;
-
-    if (!state.workers.length) {
-      wrap.innerHTML = `
-        <div class="empty-state">
-          <strong>No workers added yet</strong>
-          <p>Add your first worker (Mistri, Helper, Staff) with daily wage rate, or load 3 sample workers to test how CrewLog works.</p>
-          <div class="empty-actions">
-            <button type="button" class="btn btn-primary" id="emptyAddWorkerBtn">
-              <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg> Add First Worker
-            </button>
-            <button type="button" class="btn" id="emptyDemoBtn">
-              Load Demo Team (3 Workers)
-            </button>
-          </div>
-        </div>
-      `;
-      on($("emptyAddWorkerBtn"), "click", () => openWorkerModal(null));
-      on($("emptyDemoBtn"), "click", loadDemoData);
-      return;
-    }
-
-    const q = ($("attSearch").value || "").trim().toLowerCase();
-    const filterSt = $("attFilterStatus").value || "all";
-
-    const list = state.workers.filter((w) => {
-      if (q) {
-        const hay = `${w.name || ""} ${w.role || ""} ${w.phone || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      if (filterSt !== "all") {
-        const st = getDayRecord(selectedDate, w.id).status;
-        if (filterSt === "unmarked" && st !== "") return false;
-        if (filterSt !== "unmarked" && st !== filterSt) return false;
-      }
-      return true;
-    });
-
-    if (!list.length) {
-      wrap.innerHTML = `
-        <div class="empty-state">
-          <strong>No workers match this filter</strong>
-          <p>Clear your search box or switch the status dropdown back to All Status.</p>
-        </div>
-      `;
-      return;
-    }
-
-    const curMonth = selectedDate.slice(0, 7);
-    wrap.innerHTML = list.map((w) => {
-      const rec = getDayRecord(selectedDate, w.id);
-      const pay = calcDayPay(w, rec);
-      const dayAdv = workerAdvForDate(w.id, selectedDate);
-      const mSummary = calcWorkerMonth(w, curMonth);
-      const netCls = mSummary.net < 0 ? "color:var(--absent);" : "color:var(--present);";
-
-      return `
-        <div class="worker-row" data-worker-id="${escHtml(w.id)}" data-status="${escHtml(rec.status)}">
-          <div class="worker-top">
-            <div class="worker-identity">
-              <div class="worker-avatar">${escHtml(initials(w.name))}</div>
-              <div class="worker-meta">
-                <strong>${escHtml(w.name)}</strong>
-                <small>
-                  ${escHtml(w.role || "Worker")} &bull; ${fmtINR(w.dailyWage)}/day${w.otRate > 0 ? ` &bull; OT ${fmtINR(w.otRate)}/hr` : ""}
-                </small>
-              </div>
-            </div>
-
-            <div class="att-group" role="group" aria-label="Attendance for ${escHtml(w.name)}">
-              <button type="button" class="att-btn p${rec.status === "P" ? " active" : ""}" data-act="mark" data-status="P" title="Present (Full Day)">P</button>
-              <button type="button" class="att-btn h${rec.status === "H" ? " active" : ""}" data-act="mark" data-status="H" title="Half-Day">H</button>
-              <button type="button" class="att-btn a${rec.status === "A" ? " active" : ""}" data-act="mark" data-status="A" title="Absent">A</button>
-              <button type="button" class="att-btn clear" data-act="mark" data-status="" title="Clear mark">&times;</button>
-            </div>
-          </div>
-
-          <div class="worker-bottom">
-            <div class="worker-metrics">
-              <div class="ot-box" title="Overtime hours for this date">
-                <span>OT hrs</span>
-                <input type="number" min="0" max="24" step="0.5" class="ot-input" data-worker-id="${escHtml(w.id)}" value="${rec.ot ? String(rec.ot) : ""}" placeholder="0" aria-label="Overtime hours for ${escHtml(w.name)}" />
-              </div>
-              <span class="mini-pill earned" data-role="day-earned">${fmtINR(pay.total)} today</span>
-              ${dayAdv > 0 ? `<span class="mini-pill adv">Kharchi: ${fmtINR(dayAdv)}</span>` : ""}
-              <span class="mini-pill" style="${netCls}">Bal: ${fmtINR(mSummary.net)}</span>
-            </div>
-
-            <div class="worker-actions">
-              <button type="button" class="btn btn-amber btn-sm" data-act="advance" data-id="${escHtml(w.id)}">
-                <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-wallet"/></svg> Kharchi
-              </button>
-              <button type="button" class="btn btn-sm" data-act="slip" data-id="${escHtml(w.id)}">
-                <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-doc"/></svg> Slip
-              </button>
-              <button type="button" class="btn btn-icon btn-sm" data-act="edit" data-id="${escHtml(w.id)}" title="Edit Worker" aria-label="Edit ${escHtml(w.name)}">
-                <svg class="ico-svg sm" viewBox="0 0 24 24"><use href="#i-edit"/></svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-    }).join("");
-  }
-
-  /* ---------- RENDER PAGE 2: MONTHLY DASHBOARD ---------- */
-  function renderDashboard() {
-    if ($("dashMonthInput")) $("dashMonthInput").value = selectedMonth;
-    if ($("dashMonthLabel")) $("dashMonthLabel").textContent = formatMonthLabel(selectedMonth);
+  /* ---------- VIEW 1: STAFF DASHBOARD ---------- */
+  function renderHome() {
+    $("homeMonthLabel").textContent = formatMonthLabel(selectedMonth);
+    $("homeMonthTag").textContent = formatMonthLabel(selectedMonth, true);
+    $("homeStaffBadge").textContent = `${state.workers.length} Staff`;
 
     const summaries = state.workers.map((w) => calcWorkerMonth(w, selectedMonth));
-    const totalDays = summaries.reduce((s, x) => s + x.workDays, 0);
-    const totalOt = summaries.reduce((s, x) => s + x.otHours, 0);
-    const totalGross = summaries.reduce((s, x) => s + x.gross, 0);
-    const totalAdv = summaries.reduce((s, x) => s + x.totalAdv, 0);
-    const totalAdvEntries = summaries.reduce((s, x) => s + x.advItems.length, 0);
+    const totalDays = summaries.reduce((s, m) => s + m.workDays, 0);
+    const totalGross = summaries.reduce((s, m) => s + m.gross, 0);
+    const totalAdv = summaries.reduce((s, m) => s + m.totalAdv, 0);
     const totalNet = totalGross - totalAdv;
 
-    $("dashManDays").textContent = fmtDays(totalDays);
-    $("dashWorkersSub").textContent = `${state.workers.length} worker${state.workers.length === 1 ? "" : "s"}`;
-    $("dashGrossEarned").textContent = fmtINR(totalGross);
-    $("dashOtSub").textContent = `${fmtDays(totalOt)} hrs overtime`;
-    $("dashTotalAdv").textContent = fmtINR(totalAdv);
-    $("dashAdvCountSub").textContent = `${totalAdvEntries} entr${totalAdvEntries === 1 ? "y" : "ies"}`;
-    $("dashNetPayable").textContent = fmtINR(totalNet);
-    $("dashNetSub").textContent = totalNet < 0 ? "Overpaid / advance exceeds" : "Earned minus advance";
+    $("homeNetTotal").textContent = fmtINR(totalNet);
+    $("homeWorkDays").textContent = fmtNum(totalDays);
+    $("homeGrossTotal").textContent = fmtINR(totalGross);
+    $("homeAdvTotal").textContent = fmtINR(totalAdv);
 
-    // 7-day bar chart (ending on today)
+    const grid = $("staffGrid");
+    if (!state.workers.length) {
+      grid.innerHTML = `
+        <div class="card" style="grid-column:1 / -1;">
+          <div class="empty-state">
+            <strong>No staff added yet</strong>
+            <p>Add your staff or labour once, then tap anyone's card to mark the whole month in seconds.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-brand" id="emptyAddBtn">
+                <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg> Add First Staff
+              </button>
+              <button type="button" class="btn" id="emptyDemoBtn">Load Demo Team</button>
+            </div>
+          </div>
+        </div>
+      `;
+      on($("emptyAddBtn"), "click", () => openWorkerModal(null));
+      on($("emptyDemoBtn"), "click", loadDemoData);
+    } else {
+      const q = ($("homeSearch").value || "").trim().toLowerCase();
+      const filtered = summaries.filter((m) => {
+        if (!q) return true;
+        return `${m.worker.name || ""} ${m.worker.role || ""}`.toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="card" style="grid-column:1 / -1;"><div class="empty-state"><strong>No matching staff</strong><p>Clear your search text to view everyone.</p></div></div>`;
+      } else {
+        grid.innerHTML = filtered.map((m) => {
+          const w = m.worker;
+          const chips = [
+            `<span class="mini-chip p">${m.pCount}P</span>`,
+            m.hCount > 0 ? `<span class="mini-chip h">${m.hCount}H</span>` : "",
+            m.aCount > 0 ? `<span class="mini-chip a">${m.aCount}A</span>` : "",
+            m.oCount > 0 ? `<span class="mini-chip">${m.oCount}O</span>` : "",
+            m.totalAdv > 0 ? `<span class="mini-chip adv">−${fmtINR(m.totalAdv)}</span>` : ""
+          ].filter(Boolean).join("");
+
+          return `
+            <div class="staff-card" data-open-worker="${escHtml(w.id)}" role="button" tabindex="0">
+              <div class="avatar">${escHtml(initials(w.name))}</div>
+              <div class="staff-info">
+                <strong>${escHtml(w.name)}</strong>
+                <span class="staff-role">${escHtml(w.role || "Staff")} &bull; ${fmtINR(w.dailyWage)}/day</span>
+                <div class="staff-chips">${chips}</div>
+              </div>
+              <div class="staff-right">
+                <div class="staff-bal${m.net < 0 ? " neg" : ""}">${fmtINR(m.net)}</div>
+                <span class="staff-open-hint">Open <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></span>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    // 7-day mini bars
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const ds = localDateStr(d);
-      const lbl = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-      let wageSum = 0;
-      state.workers.forEach((w) => {
-        wageSum += calcDayPay(w, getDayRecord(ds, w.id)).total;
-      });
-      days.push({ ds, lbl, val: wageSum, isToday: i === 0 });
+      const lbl = i === 0 ? "Today" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }).split(" ")[0];
+      let sum = 0;
+      state.workers.forEach((w) => { sum += calcDayPay(w, getDayRec(ds, w.id)).total; });
+      days.push({ lbl, sum, isToday: i === 0 });
     }
-    const maxDay = Math.max(1, ...days.map((d) => d.val));
+    const maxSum = Math.max(1, ...days.map((d) => d.sum));
+    $("trendTodayNote").textContent = `Today: ${fmtINR(days[days.length - 1].sum)}`;
 
-    $("dailyBarChart").innerHTML = days.map((d) => {
-      const pct = d.val > 0 ? Math.max(6, Math.round((d.val / maxDay) * 100)) : 2;
+    $("miniBars").innerHTML = days.map((d) => {
+      const pct = d.sum > 0 ? Math.max(8, Math.round((d.sum / maxSum) * 100)) : 4;
       return `
-        <div class="bar-col${d.isToday ? " today" : ""}">
-          <span class="bar-val">${d.val > 0 ? fmtCompact(d.val) : "—"}</span>
-          <div class="bar-track"><div class="bar-fill" style="height:${pct}%;"></div></div>
-          <span class="bar-day">${escHtml(d.isToday ? "Today" : d.lbl)}</span>
+        <div class="m-bar-col${d.isToday ? " today" : ""}">
+          <span class="m-bar-val">${d.sum > 0 ? fmtCompact(d.sum) : "—"}</span>
+          <div class="m-bar-track"><div class="m-bar-fill" style="height:${pct}%;"></div></div>
+          <span class="m-bar-day">${escHtml(d.lbl)}</span>
         </div>
       `;
     }).join("");
+  }
 
-    // Attendance breakdown bars for selectedMonth
-    const pSum = summaries.reduce((s, x) => s + x.pCount, 0);
-    const hSum = summaries.reduce((s, x) => s + x.hCount, 0);
-    const aSum = summaries.reduce((s, x) => s + x.aCount, 0);
-    const totMarks = Math.max(1, pSum + hSum + aSum);
+  /* ---------- VIEW 2: SINGLE WORKER FULL-MONTH ---------- */
+  function updateWorkerStatsOnly(wk) {
+    const m = calcWorkerMonth(wk, selectedMonth);
+    $("wkStatP").textContent = String(m.pCount);
+    $("wkStatH").textContent = String(m.hCount);
+    $("wkStatA").textContent = String(m.aCount);
+    $("wkStatO").textContent = String(m.oCount);
+    $("wkStatOT").textContent = `${fmtNum(m.otHours)}h`;
+    const dockNet = $("wkDockNet");
+    dockNet.textContent = fmtINR(m.net);
+    dockNet.classList.toggle("neg", m.net < 0);
+  }
 
-    $("attBreakdown").innerHTML = `
-      <div class="cat-row">
-        <div class="cat-meta"><span>Present (Full Days)</span><span>${pSum} (${Math.round((pSum / totMarks) * 100)}%)</span></div>
-        <div class="cat-track"><div class="cat-fill p" style="width:${(pSum / totMarks) * 100}%;"></div></div>
-      </div>
-      <div class="cat-row">
-        <div class="cat-meta"><span>Half-Days (0.5 Day)</span><span>${hSum} (${Math.round((hSum / totMarks) * 100)}%)</span></div>
-        <div class="cat-track"><div class="cat-fill h" style="width:${(hSum / totMarks) * 100}%;"></div></div>
-      </div>
-      <div class="cat-row">
-        <div class="cat-meta"><span>Absent</span><span>${aSum} (${Math.round((aSum / totMarks) * 100)}%)</span></div>
-        <div class="cat-track"><div class="cat-fill a" style="width:${(aSum / totMarks) * 100}%;"></div></div>
-      </div>
-    `;
-
-    // Monthly worker settlement table
-    const q = ($("dashSearch").value || "").trim().toLowerCase();
-    const filtered = summaries.filter((s) => {
-      if (!q) return true;
-      return `${s.worker.name || ""} ${s.worker.role || ""}`.toLowerCase().includes(q);
-    });
-
-    const tableWrap = $("monthlyTableWrap");
-    if (!state.workers.length) {
-      tableWrap.innerHTML = `
-        <div class="empty-state">
-          <strong>No workers yet</strong>
-          <p>Add workers in the Attendance tab to see monthly balances and printable salary slips here.</p>
-        </div>
-      `;
-    } else if (!filtered.length) {
-      tableWrap.innerHTML = `
-        <div class="empty-state">
-          <strong>No matching worker</strong>
-          <p>Try clearing the search box above.</p>
-        </div>
-      `;
-    } else {
-      const rowsHtml = filtered.map((s) => `
-        <tr>
-          <td>
-            <strong>${escHtml(s.worker.name)}</strong>
-            <div style="font-size:11.5px;color:var(--muted);">${escHtml(s.worker.role || "Worker")} &bull; ${fmtINR(s.worker.dailyWage)}/day</div>
-          </td>
-          <td>${fmtDays(s.workDays)} <span style="font-size:11px;color:var(--muted);">(${s.pCount}P ${s.hCount}H ${s.aCount}A)</span></td>
-          <td class="num">${fmtDays(s.otHours)} hr</td>
-          <td class="num">${fmtINR(s.gross)}</td>
-          <td class="num">${fmtINR(s.totalAdv)}</td>
-          <td class="num ${s.net < 0 ? "net-neg" : "net-pos"}">${fmtINR(s.net)}</td>
-          <td class="no-print" style="white-space:nowrap;">
-            <div style="display:flex;gap:6px;justify-content:flex-end;">
-              <button type="button" class="btn btn-amber btn-sm" data-dash-adv="${escHtml(s.worker.id)}">Kharchi</button>
-              <button type="button" class="btn btn-primary btn-sm" data-dash-slip="${escHtml(s.worker.id)}">Slip</button>
-            </div>
-          </td>
-        </tr>
-      `).join("");
-
-      tableWrap.innerHTML = `
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Worker</th>
-              <th>Days Worked</th>
-              <th style="text-align:right;">OT</th>
-              <th style="text-align:right;">Earned</th>
-              <th style="text-align:right;">Kharchi</th>
-              <th style="text-align:right;">Net Bal</th>
-              <th class="no-print" style="text-align:right;">Actions</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      `;
+  function renderWorkerView() {
+    const wk = getWorker(activeWorkerId);
+    if (!wk) {
+      switchView("home");
+      return;
     }
 
-    // Monthly Kharchi / Advance Log
-    const monthAdvs = state.advances
+    $("wkViewName").textContent = wk.name;
+    $("wkViewSub").textContent = `${wk.role || "Staff"} • ${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` • OT ${fmtINR(wk.otRate)}/hr` : ""}`;
+    $("wkMonthLabel").textContent = formatMonthLabel(selectedMonth);
+    updateWorkerStatsOnly(wk);
+
+    const todayIso = localDateStr();
+    const curYm = todayIso.slice(0, 7);
+    const todayNum = Number(todayIso.slice(8, 10));
+    const fillBtn = $("wkFillPresentBtn");
+    const fillLbl = $("wkFillLabel");
+
+    if (selectedMonth === curYm) {
+      fillLbl.textContent = `Fill 1→${todayNum} P`;
+      fillBtn.disabled = false;
+    } else if (selectedMonth < curYm) {
+      fillLbl.textContent = "Fill Full Month P";
+      fillBtn.disabled = false;
+    } else {
+      fillLbl.textContent = "Future Month";
+      fillBtn.disabled = true;
+    }
+
+    const totalDays = daysInMonth(selectedMonth);
+    const [yr, mo] = selectedMonth.split("-").map(Number);
+    const rows = [];
+
+    for (let day = 1; day <= totalDays; day++) {
+      const dd = String(day).padStart(2, "0");
+      const iso = `${selectedMonth}-${dd}`;
+      const dt = new Date(yr, mo - 1, day);
+      const dayName = dt.toLocaleDateString("en-IN", { weekday: "short" });
+      const isToday = iso === todayIso;
+      const isFuture = iso > todayIso;
+      const isSun = dt.getDay() === 0;
+
+      const rec = getDayRec(iso, wk.id);
+      const dayAdv = workerAdvOnDate(wk.id, iso);
+
+      const cls = [
+        "day-row",
+        isToday ? "is-today" : "",
+        isFuture ? "is-future" : "",
+        isSun ? "is-sun" : ""
+      ].filter(Boolean).join(" ");
+
+      rows.push(`
+        <div class="${cls}" data-date="${iso}">
+          <div class="d-date">
+            <span class="d-num">${dd}${isToday ? '<span class="today-tag">T</span>' : ""}</span>
+            <span class="d-day">${escHtml(dayName)}</span>
+          </div>
+
+          <div class="circle-group">
+            <button type="button" class="c-btn p${rec.status === "P" ? " active" : ""}" data-wk-mark="P" aria-label="Present">P</button>
+            <button type="button" class="c-btn h${rec.status === "H" ? " active" : ""}" data-wk-mark="H" aria-label="Half Day">H</button>
+            <button type="button" class="c-btn a${rec.status === "A" ? " active" : ""}" data-wk-mark="A" aria-label="Absent">A</button>
+            <button type="button" class="c-btn o${rec.status === "O" ? " active" : ""}" data-wk-mark="O" aria-label="Week Off">O</button>
+            <button type="button" class="c-btn ot${rec.ot > 0 ? " active" : ""}" data-wk-ot="1" aria-label="Overtime">${rec.ot > 0 ? `${fmtNum(rec.ot)}h` : "OT"}</button>
+          </div>
+
+          <button type="button" class="adv-chip-btn${dayAdv > 0 ? " has-adv" : ""}" data-wk-adv="1">
+            ${dayAdv > 0 ? fmtINR(dayAdv) : "+ ₹"}
+          </button>
+        </div>
+      `);
+    }
+
+    $("workerDaysList").innerHTML = rows.join("");
+  }
+
+  /* ---------- VIEW 3: TODAY QUICK ROLL CALL ---------- */
+  function renderTodayView() {
+    $("tdDateInput").value = todayDate;
+
+    let p = 0, h = 0, a = 0, o = 0, totalPay = 0;
+    state.workers.forEach((w) => {
+      const rec = getDayRec(todayDate, w.id);
+      if (rec.status === "P") p += 1;
+      else if (rec.status === "H") h += 1;
+      else if (rec.status === "A") a += 1;
+      else if (rec.status === "O") o += 1;
+      totalPay += calcDayPay(w, rec).total;
+    });
+
+    $("tdSummaryText").textContent = `${p}P • ${h}H • ${a}A • ${o}O`;
+    $("tdWageTotal").textContent = fmtINR(totalPay);
+
+    const wrap = $("todayList");
+    if (!state.workers.length) {
+      wrap.innerHTML = `
+        <div class="card">
+          <div class="empty-state">
+            <strong>No staff to mark</strong>
+            <p>Add staff members from the Staff tab first.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-brand" id="tdAddBtn">Add Staff</button>
+            </div>
+          </div>
+        </div>
+      `;
+      on($("tdAddBtn"), "click", () => openWorkerModal(null));
+      return;
+    }
+
+    wrap.innerHTML = state.workers.map((w) => {
+      const rec = getDayRec(todayDate, w.id);
+      const pay = calcDayPay(w, rec);
+      const dayAdv = workerAdvOnDate(w.id, todayDate);
+
+      return `
+        <div class="today-card" data-td-worker="${escHtml(w.id)}">
+          <div class="today-card-top">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+              <div class="avatar" style="width:38px;height:38px;border-radius:12px;font-size:13px;">${escHtml(initials(w.name))}</div>
+              <div style="min-width:0;">
+                <strong style="display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(w.name)}</strong>
+                <small style="color:var(--muted);font-size:11.5px;">${fmtINR(w.dailyWage)}/day</small>
+              </div>
+            </div>
+            <div class="circle-group">
+              <button type="button" class="c-btn p${rec.status === "P" ? " active" : ""}" data-td-mark="P">P</button>
+              <button type="button" class="c-btn h${rec.status === "H" ? " active" : ""}" data-td-mark="H">H</button>
+              <button type="button" class="c-btn a${rec.status === "A" ? " active" : ""}" data-td-mark="A">A</button>
+              <button type="button" class="c-btn o${rec.status === "O" ? " active" : ""}" data-td-mark="O">O</button>
+              <button type="button" class="c-btn ot${rec.ot > 0 ? " active" : ""}" data-td-ot="1">${rec.ot > 0 ? `${fmtNum(rec.ot)}h` : "OT"}</button>
+            </div>
+          </div>
+          <div class="today-card-bottom">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="mini-chip p">${fmtINR(pay.total)}</span>
+              ${dayAdv > 0 ? `<span class="mini-chip adv">Kharchi ${fmtINR(dayAdv)}</span>` : ""}
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-amber btn-sm" data-td-adv="1">+ Kharchi</button>
+              <button type="button" class="btn btn-sm" data-td-open="1">Full Month</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  /* ---------- VIEW 4: KHARCHI LEDGER ---------- */
+  function renderKharchiView() {
+    $("khMonthLabel").textContent = formatMonthLabel(selectedMonth);
+    const items = state.advances
       .filter((a) => String(a.date || "").startsWith(selectedMonth + "-"))
       .sort((x, y) => String(y.date).localeCompare(String(x.date)));
 
-    $("advMonthCountTag").textContent = `${monthAdvs.length} Entr${monthAdvs.length === 1 ? "y" : "ies"}`;
-    const advWrap = $("advanceHistoryWrap");
-    if (!monthAdvs.length) {
-      advWrap.innerHTML = `
-        <div class="empty-state" style="padding:26px 16px;">
-          <strong>No kharchi / advance recorded in ${escHtml(formatMonthLabel(selectedMonth))}</strong>
-          <span>Use the Kharchi button on any worker row to add cash, UPI, or bank advances.</span>
+    const total = items.reduce((s, a) => s + (Number(a.amount) || 0), 0);
+    $("khMonthTotal").textContent = fmtINR(total);
+
+    const wrap = $("kharchiFullList");
+    if (!items.length) {
+      wrap.innerHTML = `
+        <div class="empty-state" style="padding:28px 16px;">
+          <strong>No kharchi in ${escHtml(formatMonthLabel(selectedMonth))}</strong>
+          <p>Tap "+ Add Kharchi" whenever cash, UPI, or bank advance is given.</p>
         </div>
       `;
-    } else {
-      const advRows = monthAdvs.map((a) => {
-        const w = getWorkerById(a.workerId);
-        return `
-          <tr>
-            <td style="white-space:nowrap;">${escHtml(formatINDate(a.date))}</td>
-            <td><strong>${escHtml(w ? w.name : "Deleted Worker")}</strong></td>
-            <td>${escHtml(a.mode || "Cash")}</td>
-            <td>${escHtml(a.note || "—")}</td>
-            <td class="num" style="font-weight:800;color:var(--half);">${fmtINR(a.amount)}</td>
-            <td class="no-print" style="text-align:right;">
-              <button type="button" class="btn btn-danger btn-sm" data-del-adv="${escHtml(a.id)}">Delete</button>
-            </td>
-          </tr>
-        `;
-      }).join("");
-
-      advWrap.innerHTML = `
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Worker</th>
-              <th>Mode</th>
-              <th>Note</th>
-              <th style="text-align:right;">Amount</th>
-              <th class="no-print" style="text-align:right;">Action</th>
-            </tr>
-          </thead>
-          <tbody>${advRows}</tbody>
-        </table>
-      `;
+      return;
     }
+
+    wrap.innerHTML = items.map((a) => {
+      const w = getWorker(a.workerId);
+      return `
+        <div class="adv-item">
+          <div class="adv-item-left">
+            <strong>${escHtml(w ? w.name : "Deleted Staff")}</strong>
+            <small>${escHtml(formatINDate(a.date))} &bull; ${escHtml(a.mode || "Cash")}${a.note ? ` • ${escHtml(a.note)}` : ""}</small>
+          </div>
+          <div class="adv-item-right">
+            <span class="adv-amt">${fmtINR(a.amount)}</span>
+            <button type="button" class="btn btn-danger btn-icon sm" data-del-adv="${escHtml(a.id)}" aria-label="Delete entry">
+              <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
   }
 
-  /* ---------- MODALS HELPERS ---------- */
+  /* ---------- VIEW 5: MORE ---------- */
+  function renderMoreView() {
+    if ($("teamName") && document.activeElement !== $("teamName")) $("teamName").value = state.meta.teamName || "";
+    if ($("teamPhone") && document.activeElement !== $("teamPhone")) $("teamPhone").value = state.meta.teamPhone || "";
+  }
+
+  /* ---------- MODAL HELPERS ---------- */
   function openModal(id) {
     const el = $(id);
     if (!el) return;
@@ -771,10 +712,10 @@
     }
   }
 
-  /* ---------- WORKER ADD / EDIT MODAL ---------- */
+  /* ---------- WORKER ADD / EDIT ---------- */
   function openWorkerModal(workerId) {
-    const wk = workerId ? getWorkerById(workerId) : null;
-    $("workerModalTitleText").textContent = wk ? "Edit Worker" : "Add Worker";
+    const wk = workerId ? getWorker(workerId) : null;
+    $("wkModalTitleText").textContent = wk ? "Edit Staff" : "Add Staff";
     $("wkEditId").value = wk ? wk.id : "";
     $("wkName").value = wk ? (wk.name || "") : "";
     $("wkRole").value = wk ? (wk.role || "") : "";
@@ -787,24 +728,16 @@
     setTimeout(() => $("wkName").focus(), 80);
   }
 
-  function handleWorkerSubmit(e) {
+  function handleWorkerSave(e) {
     e.preventDefault();
     const editId = $("wkEditId").value.trim();
     const name = $("wkName").value.trim();
     const wage = parseFloat($("wkDailyWage").value);
 
-    if (!name) {
-      showToast("Please enter worker name.");
-      $("wkName").focus();
-      return;
-    }
-    if (!Number.isFinite(wage) || wage < 0) {
-      showToast("Please enter valid daily wage.");
-      $("wkDailyWage").focus();
-      return;
-    }
+    if (!name) { showToast("Enter staff name."); $("wkName").focus(); return; }
+    if (!Number.isFinite(wage) || wage < 0) { showToast("Enter valid daily wage."); $("wkDailyWage").focus(); return; }
 
-    const record = {
+    const rec = {
       id: editId || makeId("w"),
       name,
       role: $("wkRole").value.trim(),
@@ -816,24 +749,22 @@
 
     if (editId) {
       const idx = state.workers.findIndex((w) => w.id === editId);
-      if (idx >= 0) state.workers[idx] = record;
-      showToast("Worker updated!");
+      if (idx >= 0) state.workers[idx] = rec;
+      showToast("Staff updated!");
     } else {
-      state.workers.push(record);
+      state.workers.push(rec);
       showToast(`${name} added!`);
     }
-
     saveState();
     closeModal("workerModal");
-    renderAttendancePage();
-    if (activePage === "dashboard") renderDashboard();
+    renderActiveView();
   }
 
   function handleWorkerDelete() {
     const id = $("wkEditId").value.trim();
-    const wk = getWorkerById(id);
+    const wk = getWorker(id);
     if (!wk) return;
-    if (!confirm(`Delete "${wk.name}" and all their attendance & kharchi records?`)) return;
+    if (!confirm(`Delete "${wk.name}" and all their records?`)) return;
 
     state.workers = state.workers.filter((w) => w.id !== id);
     Object.keys(state.attendance).forEach((d) => {
@@ -843,66 +774,83 @@
       }
     });
     state.advances = state.advances.filter((a) => a.workerId !== id);
-
     saveState();
     closeModal("workerModal");
-    renderAttendancePage();
-    if (activePage === "dashboard") renderDashboard();
+    if (activeView === "worker" && activeWorkerId === id) {
+      activeWorkerId = null;
+      switchView("home");
+    } else {
+      renderActiveView();
+    }
     showToast(`${wk.name} deleted.`);
   }
 
-  /* ---------- KHARCHI / ADVANCE MODAL ---------- */
-  function openAdvanceModal(workerId) {
-    const wk = getWorkerById(workerId);
-    if (!wk) return;
-    $("advWorkerId").value = wk.id;
-    $("advModalTitleText").textContent = `Kharchi / Advance — ${wk.name}`;
-    $("advDate").value = selectedDate;
+  /* ---------- KHARCHI MODAL ---------- */
+  function openAdvModal(workerId, dateStr, filterByDate = false) {
+    if (!state.workers.length) {
+      showToast("Add staff first.");
+      return;
+    }
+    const sel = $("advWorkerSelect");
+    sel.innerHTML = state.workers
+      .map((w) => `<option value="${escHtml(w.id)}">${escHtml(w.name)}</option>`)
+      .join("");
+    if (workerId && getWorker(workerId)) sel.value = workerId;
+
+    $("advDate").value = dateStr || localDateStr();
     $("advAmount").value = "";
     $("advNote").value = "";
     $("advMode").value = "Cash";
-    renderAdvanceModalList(wk.id);
-    openModal("advanceModal");
+    advFilterDateOnly = filterByDate ? $("advDate").value : null;
+
+    renderAdvModalList();
+    openModal("advModal");
     setTimeout(() => $("advAmount").focus(), 80);
   }
 
-  function renderAdvanceModalList(workerId) {
+  function renderAdvModalList() {
+    const wkId = $("advWorkerSelect").value;
+    const dFilter = advFilterDateOnly ? $("advDate").value : null;
     const items = state.advances
-      .filter((a) => a.workerId === workerId)
-      .sort((x, y) => String(y.date).localeCompare(String(x.date)));
+      .filter((a) => a.workerId === wkId && (!dFilter || a.date === dFilter))
+      .sort((x, y) => String(y.date).localeCompare(String(x.date)))
+      .slice(0, 12);
 
-    const listEl = $("advHistoryList");
+    const wrap = $("advModalListWrap");
+    const list = $("advModalList");
     if (!items.length) {
-      listEl.innerHTML = `<div style="font-size:12.5px;color:var(--muted);padding:10px;background:var(--surface-2);border-radius:9px;text-align:center;">No advance entries yet for this worker.</div>`;
+      wrap.style.display = "none";
+      list.innerHTML = "";
       return;
     }
-
-    listEl.innerHTML = items.map((a) => `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);">
-        <div>
-          <strong style="font-size:13.5px;color:var(--half);">${fmtINR(a.amount)}</strong>
-          <span style="font-size:12px;color:var(--text-soft);"> &bull; ${escHtml(a.mode || "Cash")}</span>
-          <div style="font-size:11.5px;color:var(--muted);">${escHtml(formatINDate(a.date))}${a.note ? ` • ${escHtml(a.note)}` : ""}</div>
+    wrap.style.display = "block";
+    list.innerHTML = items.map((a) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);">
+        <div style="font-size:12.5px;">
+          <strong style="color:var(--h-color);">${fmtINR(a.amount)}</strong>
+          <span style="color:var(--muted);"> • ${escHtml(formatINDate(a.date))} • ${escHtml(a.mode || "Cash")}${a.note ? ` • ${escHtml(a.note)}` : ""}</span>
         </div>
-        <button type="button" class="btn btn-danger btn-sm" data-modal-del-adv="${escHtml(a.id)}">Delete</button>
+        <button type="button" class="btn btn-danger btn-icon sm" data-m-del-adv="${escHtml(a.id)}" aria-label="Delete">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
+        </button>
       </div>
     `).join("");
   }
 
-  function handleSaveAdvance() {
-    const workerId = $("advWorkerId").value.trim();
-    const dateVal = $("advDate").value || selectedDate;
+  function handleSaveAdv() {
+    const wkId = $("advWorkerSelect").value;
+    const dateVal = $("advDate").value || localDateStr();
     const amt = parseFloat($("advAmount").value);
-    if (!workerId || !getWorkerById(workerId)) return;
+    if (!wkId || !getWorker(wkId)) return;
     if (!Number.isFinite(amt) || amt <= 0) {
-      showToast("Enter a valid advance amount.");
+      showToast("Enter valid amount.");
       $("advAmount").focus();
       return;
     }
 
     state.advances.push({
       id: makeId("a"),
-      workerId,
+      workerId: wkId,
       date: dateVal,
       amount: Math.round(amt),
       mode: $("advMode").value || "Cash",
@@ -911,233 +859,209 @@
     saveState();
     $("advAmount").value = "";
     $("advNote").value = "";
-    renderAdvanceModalList(workerId);
-    renderAttendancePage();
-    if (activePage === "dashboard") renderDashboard();
+    renderAdvModalList();
+    renderActiveView();
     showToast(`${fmtINR(amt)} kharchi saved!`);
   }
 
-  /* ---------- SALARY / HISAAB SLIP MODAL ---------- */
+  /* ---------- OVERTIME MODAL ---------- */
+  function openOtModal(workerId, dateStr) {
+    const wk = getWorker(workerId);
+    if (!wk) return;
+    const rec = getDayRec(dateStr, workerId);
+    $("otWorkerId").value = workerId;
+    $("otDate").value = dateStr;
+    $("otModalSub").textContent = `${wk.name} • ${formatINDate(dateStr)}${wk.otRate > 0 ? ` (${fmtINR(wk.otRate)}/hr)` : " (Set OT rate in Edit)"}`;
+    $("otHoursInput").value = rec.ot > 0 ? String(rec.ot) : "";
+    openModal("otModal");
+  }
+
+  function saveOtHours(val) {
+    const wkId = $("otWorkerId").value;
+    const dateStr = $("otDate").value;
+    const wk = getWorker(wkId);
+    if (!wk || !dateStr) return;
+    const hrs = Math.max(0, Math.min(24, parseFloat(val) || 0));
+    const cur = getDayRec(dateStr, wkId);
+    setDayRec(dateStr, wkId, cur.status, hrs);
+    closeModal("otModal");
+    renderActiveView();
+    showToast(hrs > 0 ? `OT ${fmtNum(hrs)}h saved` : "OT cleared");
+  }
+
+  /* ---------- ULTRA-CLEAN RECEIPT SLIP ---------- */
   function openSlipModal(workerId, ymOverride) {
-    const wk = getWorkerById(workerId);
+    const wk = getWorker(workerId);
     if (!wk) return;
     activeSlipWorkerId = workerId;
-    const ym = ymOverride || (activePage === "dashboard" ? selectedMonth : selectedDate.slice(0, 7));
+    const ym = ymOverride || selectedMonth;
     $("slipMonthInput").value = ym;
-    renderSlipSheet(wk, ym);
+    renderReceiptSlip(wk, ym);
     openModal("slipModal");
   }
 
-  function renderSlipSheet(wk, ym) {
+  function renderReceiptSlip(wk, ym) {
     const m = calcWorkerMonth(wk, ym);
-    const bizName = state.meta.teamName.trim() || "CrewLog Informal Register";
+    const biz = state.meta.teamName.trim() || "HaajriBook";
     const bizPhone = state.meta.teamPhone.trim();
-    const monthLbl = formatMonthLabel(ym);
-    const todayLbl = formatINDate(localDateStr());
+    const monLbl = formatMonthLabel(ym);
 
-    const advHtml = m.advItems.length
-      ? m.advItems.map((a) => `
-          <tr>
-            <td>Kharchi / Advance (${escHtml(formatINDate(a.date))})</td>
-            <td>${escHtml(a.mode || "Cash")}${a.note ? ` — ${escHtml(a.note)}` : ""}</td>
-            <td class="num">−${fmtINR(a.amount)}</td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="2" style="color:#64748b;">No kharchi / advance recorded this month</td><td class="num">₹0</td></tr>`;
+    const advChips = m.advItems.length
+      ? `<div class="rcp-adv-chips">${m.advItems.map((a) => `<span class="rcp-adv-chip">${escHtml(formatINDate(a.date).slice(0, 5))}: ${fmtINR(a.amount)}</span>`).join("")}</div>`
+      : "";
 
-    $("slipSheet").innerHTML = `
-      <div class="slip-legal-banner">
-        Informal Work &amp; Advance Summary Only &mdash; Not an Official PF / ESI / Statutory Wage Slip
-      </div>
-      <div class="slip-head">
-        <div>
-          <strong>${escHtml(bizName)}</strong>
-          <span>Monthly Hisaab Slip &bull; ${escHtml(monthLbl)}</span>
+    $("receiptSheet").innerHTML = `
+      <div class="rcp-stripe"></div>
+      <div class="rcp-body">
+        <div class="rcp-top">
+          <div class="rcp-biz">
+            <strong>${escHtml(biz)}</strong>
+            <small>Payment Summary${bizPhone ? ` • ${escHtml(bizPhone)}` : ""}</small>
+          </div>
+          <span class="rcp-month-tag">${escHtml(monLbl)}</span>
         </div>
-        <div class="slip-meta">
-          <div><strong>Date:</strong> ${escHtml(todayLbl)}</div>
-          ${bizPhone ? `<div><strong>Contact:</strong> ${escHtml(bizPhone)}</div>` : ""}
+
+        <div class="rcp-person">
+          <div>
+            <strong>${escHtml(wk.name)}</strong>
+            <span>${escHtml(wk.role || "Staff")}${wk.phone ? ` • ${escHtml(wk.phone)}` : ""}</span>
+          </div>
+          <div class="rcp-rate">
+            <strong>${fmtINR(wk.dailyWage)}</strong>
+            <span>per day${wk.otRate > 0 ? ` • OT ${fmtINR(wk.otRate)}/h` : ""}</span>
+          </div>
         </div>
-      </div>
 
-      <div class="slip-worker-box">
-        <strong>Worker:</strong> ${escHtml(wk.name)} &bull; <strong>Role:</strong> ${escHtml(wk.role || "Worker")}<br />
-        <strong>Daily Wage:</strong> ${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` &bull; <strong>OT Rate:</strong> ${fmtINR(wk.otRate)}/hr` : ""}
-        ${wk.phone ? ` &bull; <strong>Phone:</strong> ${escHtml(wk.phone)}` : ""}
-      </div>
+        <div class="rcp-grid">
+          <div class="rcp-cell p"><strong>${m.pCount}</strong><small>Present</small></div>
+          <div class="rcp-cell h"><strong>${m.hCount}</strong><small>Half</small></div>
+          <div class="rcp-cell a"><strong>${m.aCount}</strong><small>Absent</small></div>
+          <div class="rcp-cell o"><strong>${m.oCount}</strong><small>Off</small></div>
+        </div>
 
-      <table class="slip-table">
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th>Details</th>
-            <th style="text-align:right;">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Attendance Pay</td>
-            <td>${fmtDays(m.workDays)} work days (${m.pCount} Full, ${m.hCount} Half, ${m.aCount} Absent)</td>
-            <td class="num">${fmtINR(m.basePay)}</td>
-          </tr>
-          <tr>
-            <td>Overtime (OT)</td>
-            <td>${fmtDays(m.otHours)} hrs @ ${fmtINR(wk.otRate || 0)}/hr</td>
-            <td class="num">${fmtINR(m.otPay)}</td>
-          </tr>
-          <tr style="background:#f8fafc;font-weight:700;">
-            <td colspan="2">Gross Total Earned</td>
-            <td class="num">${fmtINR(m.gross)}</td>
-          </tr>
-          ${advHtml}
-          <tr class="${m.net < 0 ? "due-row" : "total-row"}">
-            <td colspan="2">${m.net < 0 ? "Advance Excess (Pending Adjustment)" : "Net Balance Payable"}</td>
-            <td class="num">${fmtINR(m.net)}</td>
-          </tr>
-        </tbody>
-      </table>
+        <div class="rcp-lines">
+          <div class="rcp-line">
+            <span>Wage (${fmtNum(m.workDays)} days)</span>
+            <strong>${fmtINR(m.basePay)}</strong>
+          </div>
+          <div class="rcp-line">
+            <span>Overtime (${fmtNum(m.otHours)} hrs)</span>
+            <strong>${fmtINR(m.otPay)}</strong>
+          </div>
+          <div class="rcp-line sub">
+            <span>Kharchi / Advance</span>
+            <strong>−${fmtINR(m.totalAdv)}</strong>
+          </div>
+          ${advChips}
+        </div>
 
-      <div class="slip-sign-row">
-        <div>Employer / Contractor Sign</div>
-        <div>Worker Sign / Received</div>
-      </div>
+        <div class="rcp-total${m.net < 0 ? " due" : ""}">
+          <span>${m.net < 0 ? "Advance Excess" : "Net Payable"}</span>
+          <strong>${fmtINR(m.net)}</strong>
+        </div>
 
-      <div class="slip-foot">
-        Please verify dates, overtime hours, and advance entries before final payment.<br />
-        Generated free at <strong>sahilansari-ui.github.io/crewlog/</strong> (Reb ToolBox)
+        <div class="rcp-sign">
+          <div>Owner Sign</div>
+          <div>Staff Sign</div>
+        </div>
+
+        <div class="rcp-foot">
+          Informal attendance summary — please verify before payment.<br />
+          Date: ${escHtml(formatINDate(localDateStr()))} • HaajriBook
+        </div>
       </div>
     `;
   }
 
   function buildSlipText(wk, ym) {
     const m = calcWorkerMonth(wk, ym);
-    const bizName = state.meta.teamName.trim() || "CrewLog";
+    const biz = state.meta.teamName.trim() || "HaajriBook";
     const lines = [
-      `*${bizName} — Monthly Hisaab Slip*`,
-      `_(Informal summary only — verify before final payment)_`,
-      `Month: ${formatMonthLabel(ym)}`,
-      `Worker: *${wk.name}* (${wk.role || "Worker"})`,
-      `Wage Rate: ${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` | OT: ${fmtINR(wk.otRate)}/hr` : ""}`,
-      "------------------------",
-      `• Days Worked: ${fmtDays(m.workDays)} (${m.pCount}P, ${m.hCount}H, ${m.aCount}A) = ${fmtINR(m.basePay)}`,
-      `• Overtime: ${fmtDays(m.otHours)} hrs = ${fmtINR(m.otPay)}`,
-      `• Gross Earned: ${fmtINR(m.gross)}`,
-      `• Total Kharchi/Advance: −${fmtINR(m.totalAdv)}`
+      `*${biz} — ${formatMonthLabel(ym)} Slip*`,
+      `Name: *${wk.name}* (${wk.role || "Staff"})`,
+      `Rate: ${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` | OT: ${fmtINR(wk.otRate)}/hr` : ""}`,
+      `Days: ${m.pCount}P, ${m.hCount}H, ${m.aCount}A, ${m.oCount}O (${fmtNum(m.workDays)} work days)`,
+      "----------------",
+      `Wage: ${fmtINR(m.basePay)}`,
+      `Overtime (${fmtNum(m.otHours)}h): ${fmtINR(m.otPay)}`,
+      `Kharchi/Adv: −${fmtINR(m.totalAdv)}`
     ];
     if (m.advItems.length) {
       m.advItems.forEach((a) => {
-        lines.push(`  - ${formatINDate(a.date)}: ${fmtINR(a.amount)} (${a.mode || "Cash"}${a.note ? `, ${a.note}` : ""})`);
+        lines.push(`  • ${formatINDate(a.date)}: ${fmtINR(a.amount)} (${a.mode || "Cash"})`);
       });
     }
-    lines.push("------------------------");
+    lines.push("----------------");
     lines.push(`*${m.net < 0 ? "Advance Excess" : "Net Payable"}: ${fmtINR(m.net)}*`);
-    lines.push("Track free at https://sahilansari-ui.github.io/crewlog/");
+    lines.push("_Verify entries before payment._");
     return lines.join("\n");
   }
 
-  /* ---------- DEMO DATA (INSTANT TEST) ---------- */
+  /* ---------- DEMO / CSV / SHARE ---------- */
   function loadDemoData() {
+    if (state.workers.length && !confirm("Add 3 sample workers alongside your existing list?")) return;
     const today = localDateStr();
-    const yest = shiftDate(today, -1);
-    const day2 = shiftDate(today, -2);
-    const w1 = "w_demo_1", w2 = "w_demo_2", w3 = "w_demo_3";
+    const ym = today.slice(0, 7);
+    const todayNum = Number(today.slice(8, 10));
+    const w1 = makeId("w_demo"), w2 = makeId("w_demo"), w3 = makeId("w_demo");
 
-    state.meta.teamName = state.meta.teamName || "Demo Construction Site";
-    state.workers = [
-      { id: w1, name: "Rajesh Kumar", role: "Mistri", phone: "", dailyWage: 800, otRate: 100, note: "Sample worker" },
-      { id: w2, name: "Deepak Yadav", role: "Helper", phone: "", dailyWage: 500, otRate: 70, note: "Sample worker" },
-      { id: w3, name: "Imran Khan", role: "Electrician", phone: "", dailyWage: 750, otRate: 100, note: "Sample worker" }
-    ];
-    state.attendance[today] = {
-      [w1]: { status: "P", ot: 1 },
-      [w2]: { status: "P", ot: 0 },
-      [w3]: { status: "H", ot: 0 }
-    };
-    state.attendance[yest] = {
-      [w1]: { status: "P", ot: 0 },
-      [w2]: { status: "H", ot: 0 },
-      [w3]: { status: "P", ot: 2 }
-    };
-    state.attendance[day2] = {
-      [w1]: { status: "P", ot: 0 },
-      [w2]: { status: "A", ot: 0 },
-      [w3]: { status: "P", ot: 0 }
-    };
-    state.advances = [
-      { id: makeId("a"), workerId: w1, date: yest, amount: 500, mode: "Cash", note: "Sample kharchi" },
-      { id: makeId("a"), workerId: w2, date: today, amount: 200, mode: "UPI", note: "Sample ration" }
-    ];
+    state.workers.push(
+      { id: w1, name: "Harish Verma", role: "Helper", phone: "", dailyWage: 500, otRate: 70, note: "Sample" },
+      { id: w2, name: "Ramesh Pal", role: "Guard", phone: "", dailyWage: 400, otRate: 60, note: "Sample" },
+      { id: w3, name: "Imran Khan", role: "Operator", phone: "", dailyWage: 650, otRate: 90, note: "Sample" }
+    );
+    for (let d = Math.max(1, todayNum - 5); d <= todayNum; d++) {
+      const iso = `${ym}-${String(d).padStart(2, "0")}`;
+      setDayRec(iso, w1, d === todayNum - 2 ? "A" : "P", d === todayNum ? 1 : 0);
+      setDayRec(iso, w2, d === todayNum - 1 ? "O" : "P", 0);
+      setDayRec(iso, w3, d === todayNum - 3 ? "H" : "P", 0);
+    }
+    state.advances.push(
+      { id: makeId("a"), workerId: w1, date: today, amount: 500, mode: "Cash", note: "Sample" }
+    );
     saveState();
-    renderAttendancePage();
-    if (activePage === "dashboard") renderDashboard();
-    showToast("Demo team loaded! Try tapping P/H/A or Slip.");
+    selectedMonth = ym;
+    renderActiveView();
+    showToast("Sample team loaded!");
   }
 
-  /* ---------- CSV EXPORT (EXCEL SAFE + FORMULA SAFE) ---------- */
   function exportCsv() {
-    if (!state.workers.length) {
-      showToast("No workers or entries to export.");
-      return;
-    }
+    if (!state.workers.length) { showToast("No data to export."); return; }
     const safeCell = (val) => {
       let s = String(val == null ? "" : val).replace(/\r?\n/g, " ");
       if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return `"${s.replace(/"/g, '""')}"`;
     };
-
-    const lines = [];
-    lines.push(["CrewLog Monthly Summary", formatMonthLabel(selectedMonth)].map(safeCell).join(","));
-    lines.push(["Worker", "Role", "Daily Wage (INR)", "Full (P)", "Half (H)", "Absent (A)", "Work Days", "OT Hrs", "Gross Earned (INR)", "Kharchi/Advance (INR)", "Net Payable (INR)"].map(safeCell).join(","));
-
+    const lines = [
+      ["HaajriBook Summary", formatMonthLabel(selectedMonth)].map(safeCell).join(","),
+      ["Name", "Role", "Daily Wage", "P", "H", "A", "Off", "Work Days", "OT Hrs", "Earned", "Kharchi", "Net Payable"].map(safeCell).join(",")
+    ];
     state.workers.forEach((w) => {
       const m = calcWorkerMonth(w, selectedMonth);
-      lines.push([
-        w.name, w.role || "", w.dailyWage, m.pCount, m.hCount, m.aCount,
-        fmtDays(m.workDays), fmtDays(m.otHours), Math.round(m.gross), Math.round(m.totalAdv), Math.round(m.net)
-      ].map(safeCell).join(","));
+      lines.push([w.name, w.role || "", w.dailyWage, m.pCount, m.hCount, m.aCount, m.oCount, fmtNum(m.workDays), fmtNum(m.otHours), Math.round(m.gross), Math.round(m.totalAdv), Math.round(m.net)].map(safeCell).join(","));
     });
-
-    const monthAdvs = state.advances
-      .filter((a) => String(a.date || "").startsWith(selectedMonth + "-"))
-      .sort((x, y) => String(x.date).localeCompare(String(y.date)));
-
-    if (monthAdvs.length) {
-      lines.push("");
-      lines.push(["Kharchi / Advance Entries", formatMonthLabel(selectedMonth)].map(safeCell).join(","));
-      lines.push(["Date", "Worker", "Mode", "Amount (INR)", "Note"].map(safeCell).join(","));
-      monthAdvs.forEach((a) => {
-        const w = getWorkerById(a.workerId);
-        lines.push([formatINDate(a.date), w ? w.name : "Deleted", a.mode || "Cash", a.amount, a.note || ""].map(safeCell).join(","));
-      });
-    }
 
     const csv = "\uFEFF" + lines.join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `crewlog-${selectedMonth}.csv`;
+    a.download = `haajribook-${selectedMonth}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast("CSV backup downloaded!");
+    showToast("CSV downloaded!");
   }
 
-  /* ---------- SHARE APP ---------- */
   function shareApp() {
-    const shareData = {
-      title: "CrewLog — Free Worker Attendance & Advance Tracker",
-      text: "Track daily Present/Half/Absent, Overtime, Kharchi/Advance & WhatsApp salary slips — free, offline & no login.",
+    const data = {
+      title: "HaajriBook — Simple Staff Attendance",
+      text: "Track full-month attendance (P/H/A/Off), OT, Kharchi & WhatsApp salary slips — free, offline & private.",
       url: "https://sahilansari-ui.github.io/crewlog/"
     };
-    if (navigator.share) {
-      navigator.share(shareData).catch(() => {});
-    } else {
-      copyTextSafe(`${shareData.text}\n${shareData.url}`).then(() => {
-        showToast("App link copied — paste on WhatsApp!");
-      });
-    }
+    if (navigator.share) navigator.share(data).catch(() => {});
+    else copyTextSafe(`${data.text}\n${data.url}`).then(() => showToast("App link copied!"));
   }
 
   /* ---------- INIT ---------- */
@@ -1148,243 +1072,261 @@
       savedTheme = localStorage.getItem(THEME_KEY) || "light";
       savedLang = localStorage.getItem(LANG_KEY) || "en";
     } catch (_) {}
-
     applyTheme(savedTheme);
     applyLanguage(savedLang);
 
-    // Theme & Language
+    // Topbar
+    on($("topBrandBtn"), "click", () => switchView("home"));
+    on($("topBrandBtn"), "keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); switchView("home"); } });
+    on($("langSelect"), "change", (e) => applyLanguage(e.target.value));
     on($("themeToggleBtn"), "click", () => {
       const cur = document.documentElement.getAttribute("data-theme");
       applyTheme(cur === "dark" ? "light" : "dark");
     });
-    on($("langSelect"), "change", (e) => applyLanguage(e.target.value));
 
-    // Tools Dropdown
-    const eco = $("ecoDropdown");
-    on($("ecoBtn"), "click", (e) => {
-      e.stopPropagation();
-      eco.classList.toggle("open");
-    });
-    document.addEventListener("click", () => { if (eco) eco.classList.remove("open"); });
-    on(eco, "click", (e) => e.stopPropagation());
-
-    // Page Navigation
-    document.querySelectorAll(".page-tab").forEach((btn) => {
-      on(btn, "click", () => switchPage(btn.getAttribute("data-page")));
-    });
-    document.querySelectorAll("[data-goto-page]").forEach((el) => {
-      on(el, "click", (e) => {
-        e.preventDefault();
-        switchPage(el.getAttribute("data-goto-page"));
-      });
+    // Bottom / Sidebar Navigation
+    document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+      on(btn, "click", () => switchView(btn.getAttribute("data-view")));
     });
 
-    // Date navigation
-    on($("prevDayBtn"), "click", () => {
-      selectedDate = shiftDate(selectedDate, -1);
-      renderAttendancePage();
-    });
-    on($("nextDayBtn"), "click", () => {
-      selectedDate = shiftDate(selectedDate, 1);
-      renderAttendancePage();
-    });
-    on($("todayBtn"), "click", () => {
-      selectedDate = localDateStr();
-      renderAttendancePage();
-    });
-    on($("attDateInput"), "change", (e) => {
-      if (e.target.value) {
-        selectedDate = e.target.value;
-        renderAttendancePage();
-      }
+    // Home Dashboard
+    on($("homePrevMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, -1); renderHome(); });
+    on($("homeNextMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, 1); renderHome(); });
+    on($("homeSearch"), "input", renderHome);
+    on($("homeAddBtn"), "click", () => openWorkerModal(null));
+    on($("staffGrid"), "click", (e) => {
+      const card = e.target.closest("[data-open-worker]");
+      if (card) switchView("worker", card.getAttribute("data-open-worker"));
     });
 
-    // Toolbar Buttons
-    on($("addWorkerBtn"), "click", () => openWorkerModal(null));
-    on($("dashAddWorkerBtn"), "click", () => openWorkerModal(null));
-    on($("shareAppBtn"), "click", shareApp);
+    // Worker Full-Month View
+    on($("wkBackBtn"), "click", () => switchView("home"));
+    on($("wkEditBtn"), "click", () => { if (activeWorkerId) openWorkerModal(activeWorkerId); });
+    on($("wkPrevMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, -1); renderWorkerView(); });
+    on($("wkNextMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, 1); renderWorkerView(); });
 
-    on($("markAllPBtn"), "click", () => {
-      if (!state.workers.length) {
-        showToast("Add workers first.");
-        return;
-      }
-      state.workers.forEach((w) => {
-        const rec = getDayRecord(selectedDate, w.id);
-        setDayRecord(selectedDate, w.id, "P", rec.ot);
-      });
-      renderAttendancePage();
-      showToast(`All workers marked Present for ${formatINDate(selectedDate)}.`);
-    });
-
-    // Search & Filters on Attendance
-    on($("attSearch"), "input", renderAttendancePage);
-    on($("attFilterStatus"), "change", renderAttendancePage);
-
-    // Delegated Clicks inside Worker List
-    on($("workerList"), "click", (e) => {
-      const btn = e.target.closest("[data-act]");
-      if (!btn) return;
-      const act = btn.getAttribute("data-act");
-      const row = btn.closest(".worker-row");
-      const wId = btn.getAttribute("data-id") || (row && row.getAttribute("data-worker-id"));
-      if (!wId) return;
-
-      if (act === "mark") {
-        const status = btn.getAttribute("data-status") || "";
-        const cur = getDayRecord(selectedDate, wId);
-        // Reset OT to 0 when marking Absent or Clearing so no accidental OT pay
-        const nextOt = (status === "A" || status === "") ? 0 : cur.ot;
-        setDayRecord(selectedDate, wId, status, nextOt);
-        renderAttendancePage();
-      } else if (act === "advance") {
-        openAdvanceModal(wId);
-      } else if (act === "slip") {
-        openSlipModal(wId, selectedDate.slice(0, 7));
-      } else if (act === "edit") {
-        openWorkerModal(wId);
-      }
-    });
-
-    // Live OT Input without losing focus
-    on($("workerList"), "input", (e) => {
-      const inp = e.target.closest(".ot-input");
-      if (!inp) return;
-      const wId = inp.getAttribute("data-worker-id");
-      const wk = getWorkerById(wId);
+    on($("wkFillPresentBtn"), "click", () => {
+      const wk = getWorker(activeWorkerId);
       if (!wk) return;
-      const rec = getDayRecord(selectedDate, wId);
-      const val = Math.max(0, Math.min(24, parseFloat(inp.value) || 0));
-      setDayRecord(selectedDate, wId, rec.status, val);
+      const todayIso = localDateStr();
+      const curYm = todayIso.slice(0, 7);
+      if (selectedMonth > curYm) { showToast("Future month cannot be auto-filled."); return; }
 
-      const row = inp.closest(".worker-row");
-      const earnedEl = row && row.querySelector('[data-role="day-earned"]');
-      if (earnedEl) earnedEl.textContent = `${fmtINR(calcDayPay(wk, { status: rec.status, ot: val }).total)} today`;
-      updateDaySummaryKPIs();
+      const maxDay = selectedMonth === curYm ? Number(todayIso.slice(8, 10)) : daysInMonth(selectedMonth);
+      let count = 0;
+      for (let d = 1; d <= maxDay; d++) {
+        const iso = `${selectedMonth}-${String(d).padStart(2, "0")}`;
+        const rec = getDayRec(iso, wk.id);
+        if (!rec.status) {
+          setDayRec(iso, wk.id, "P", rec.ot);
+          count += 1;
+        }
+      }
+      renderWorkerView();
+      showToast(count > 0 ? `Marked ${count} unmarked days as P!` : "All days up to date are already marked.");
     });
 
-    on($("workerList"), "change", (e) => {
-      if (e.target.closest(".ot-input")) renderAttendancePage();
+    on($("wkClearMonthBtn"), "click", () => {
+      const wk = getWorker(activeWorkerId);
+      if (!wk) return;
+      if (!confirm(`Clear all attendance marks for ${wk.name} in ${formatMonthLabel(selectedMonth)}? (Kharchi entries stay safe.)`)) return;
+      const prefix = selectedMonth + "-";
+      Object.keys(state.attendance).forEach((d) => {
+        if (d.startsWith(prefix) && state.attendance[d] && state.attendance[d][wk.id]) {
+          delete state.attendance[d][wk.id];
+          if (!Object.keys(state.attendance[d]).length) delete state.attendance[d];
+        }
+      });
+      saveState();
+      renderWorkerView();
+      showToast("Month cleared.");
     });
 
-    // Save Shop / Site Name
+    on($("workerDaysList"), "click", (e) => {
+      const row = e.target.closest(".day-row");
+      if (!row || !activeWorkerId) return;
+      const iso = row.getAttribute("data-date");
+      const wk = getWorker(activeWorkerId);
+      if (!wk || !iso) return;
+
+      const markBtn = e.target.closest("[data-wk-mark]");
+      const otBtn = e.target.closest("[data-wk-ot]");
+      const advBtn = e.target.closest("[data-wk-adv]");
+
+      if (markBtn) {
+        const targetStatus = markBtn.getAttribute("data-wk-mark");
+        const cur = getDayRec(iso, wk.id);
+        const nextStatus = cur.status === targetStatus ? "" : targetStatus;
+        const nextOt = (nextStatus === "A" || nextStatus === "") ? 0 : cur.ot;
+        setDayRec(iso, wk.id, nextStatus, nextOt);
+
+        // Update row in-place so mobile scroll doesn't jump
+        row.querySelectorAll("[data-wk-mark]").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-wk-mark") === nextStatus);
+        });
+        const rowOtBtn = row.querySelector("[data-wk-ot]");
+        if (rowOtBtn) {
+          rowOtBtn.classList.toggle("active", nextOt > 0);
+          rowOtBtn.textContent = nextOt > 0 ? `${fmtNum(nextOt)}h` : "OT";
+        }
+        updateWorkerStatsOnly(wk);
+      } else if (otBtn) {
+        openOtModal(wk.id, iso);
+      } else if (advBtn) {
+        openAdvModal(wk.id, iso, true);
+      }
+    });
+
+    on($("wkDockAdvBtn"), "click", () => {
+      if (activeWorkerId) {
+        const defaultDate = localDateStr().startsWith(selectedMonth + "-") ? localDateStr() : `${selectedMonth}-01`;
+        openAdvModal(activeWorkerId, defaultDate, false);
+      }
+    });
+    on($("wkDockSlipBtn"), "click", () => {
+      if (activeWorkerId) openSlipModal(activeWorkerId, selectedMonth);
+    });
+
+    // Today Roll Call View
+    on($("tdPrevBtn"), "click", () => { todayDate = shiftDate(todayDate, -1); renderTodayView(); });
+    on($("tdNextBtn"), "click", () => { todayDate = shiftDate(todayDate, 1); renderTodayView(); });
+    on($("tdTodayBtn"), "click", () => { todayDate = localDateStr(); renderTodayView(); });
+    on($("tdDateInput"), "change", (e) => { if (e.target.value) { todayDate = e.target.value; renderTodayView(); } });
+    on($("tdMarkAllBtn"), "click", () => {
+      if (!state.workers.length) { showToast("Add staff first."); return; }
+      state.workers.forEach((w) => {
+        const cur = getDayRec(todayDate, w.id);
+        setDayRec(todayDate, w.id, "P", cur.ot);
+      });
+      renderTodayView();
+      showToast(`All marked Present (${formatINDate(todayDate)})`);
+    });
+
+    on($("todayList"), "click", (e) => {
+      const card = e.target.closest("[data-td-worker]");
+      if (!card) return;
+      const wId = card.getAttribute("data-td-worker");
+      const markBtn = e.target.closest("[data-td-mark]");
+      const otBtn = e.target.closest("[data-td-ot]");
+      const advBtn = e.target.closest("[data-td-adv]");
+      const openBtn = e.target.closest("[data-td-open]");
+
+      if (markBtn) {
+        const st = markBtn.getAttribute("data-td-mark");
+        const cur = getDayRec(todayDate, wId);
+        const nextSt = cur.status === st ? "" : st;
+        const nextOt = (nextSt === "A" || nextSt === "") ? 0 : cur.ot;
+        setDayRec(todayDate, wId, nextSt, nextOt);
+        renderTodayView();
+      } else if (otBtn) {
+        openOtModal(wId, todayDate);
+      } else if (advBtn) {
+        openAdvModal(wId, todayDate, false);
+      } else if (openBtn) {
+        selectedMonth = todayDate.slice(0, 7);
+        switchView("worker", wId);
+      }
+    });
+
+    // Kharchi View
+    on($("khPrevMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, -1); renderKharchiView(); });
+    on($("khNextMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, 1); renderKharchiView(); });
+    on($("khAddBtn"), "click", () => {
+      const defaultDate = localDateStr().startsWith(selectedMonth + "-") ? localDateStr() : `${selectedMonth}-01`;
+      openAdvModal(state.workers[0] && state.workers[0].id, defaultDate, false);
+    });
+    on($("kharchiFullList"), "click", (e) => {
+      const del = e.target.closest("[data-del-adv]");
+      if (!del) return;
+      if (!confirm("Delete this kharchi entry?")) return;
+      const id = del.getAttribute("data-del-adv");
+      state.advances = state.advances.filter((a) => a.id !== id);
+      saveState();
+      renderKharchiView();
+      showToast("Entry deleted.");
+    });
+
+    // More View
     on($("saveSiteBtn"), "click", () => {
       state.meta.teamName = $("teamName").value.trim();
       state.meta.teamPhone = $("teamPhone").value.trim();
       saveState();
-      showToast("Shop / Site name saved!");
+      showToast("Details saved!");
     });
-
-    // Dashboard Controls
-    on($("dashMonthInput"), "change", (e) => {
-      if (e.target.value) {
-        selectedMonth = e.target.value;
-        renderDashboard();
-      }
-    });
-    on($("dashSearch"), "input", renderDashboard);
-    on($("exportCsvBtn"), "click", exportCsv);
-
-    on($("printDashBtn"), "click", () => {
-      document.body.classList.remove("printing-slip");
-      document.body.classList.add("printing-dash");
-      window.print();
-    });
-
-    on($("clearAllDataBtn"), "click", () => {
-      if (!state.workers.length && !state.advances.length) {
-        showToast("No saved data to clear.");
-        return;
-      }
-      if (confirm("Delete ALL workers, attendance, and kharchi records from this device? Export CSV first if needed.")) {
+    on($("moreExportCsvBtn"), "click", exportCsv);
+    on($("moreShareBtn"), "click", shareApp);
+    on($("moreDemoBtn"), "click", loadDemoData);
+    on($("moreClearAllBtn"), "click", () => {
+      if (!state.workers.length && !state.advances.length) { showToast("No saved data."); return; }
+      if (confirm("Delete ALL staff, attendance & kharchi data from this device?")) {
         state = defaultState();
         saveState();
-        renderDashboard();
-        renderAttendancePage();
-        showToast("All records cleared.");
+        renderActiveView();
+        showToast("All data cleared.");
       }
     });
 
-    on($("monthlyTableWrap"), "click", (e) => {
-      const advBtn = e.target.closest("[data-dash-adv]");
-      const slipBtn = e.target.closest("[data-dash-slip]");
-      if (advBtn) openAdvanceModal(advBtn.getAttribute("data-dash-adv"));
-      else if (slipBtn) openSlipModal(slipBtn.getAttribute("data-dash-slip"), selectedMonth);
-    });
-
-    on($("advanceHistoryWrap"), "click", (e) => {
-      const delBtn = e.target.closest("[data-del-adv]");
-      if (!delBtn) return;
-      const id = delBtn.getAttribute("data-del-adv");
-      if (!confirm("Delete this kharchi / advance entry?")) return;
-      state.advances = state.advances.filter((a) => a.id !== id);
-      saveState();
-      renderDashboard();
-      renderAttendancePage();
-      showToast("Advance entry deleted.");
-    });
-
-    // Worker Modal Events
-    on($("workerForm"), "submit", handleWorkerSubmit);
+    // Worker Modal
+    on($("workerForm"), "submit", handleWorkerSave);
     on($("wkDeleteBtn"), "click", handleWorkerDelete);
     on($("wkCancelBtn"), "click", () => closeModal("workerModal"));
     on($("wkCloseIconBtn"), "click", () => closeModal("workerModal"));
 
-    // Advance Modal Events
-    on($("advSaveBtn"), "click", handleSaveAdvance);
-    on($("advCloseBtn"), "click", () => closeModal("advanceModal"));
-    on($("advCloseIconBtn"), "click", () => closeModal("advanceModal"));
-    on($("advHistoryList"), "click", (e) => {
-      const delBtn = e.target.closest("[data-modal-del-adv]");
-      if (!delBtn) return;
-      const id = delBtn.getAttribute("data-modal-del-adv");
+    // Kharchi Modal
+    on($("advWorkerSelect"), "change", renderAdvModalList);
+    on($("advDate"), "change", renderAdvModalList);
+    on($("advSaveBtn"), "click", handleSaveAdv);
+    on($("advCloseBtn"), "click", () => closeModal("advModal"));
+    on($("advCloseIconBtn"), "click", () => closeModal("advModal"));
+    on($("advModalList"), "click", (e) => {
+      const del = e.target.closest("[data-m-del-adv]");
+      if (!del) return;
+      const id = del.getAttribute("data-m-del-adv");
       state.advances = state.advances.filter((a) => a.id !== id);
       saveState();
-      renderAdvanceModalList($("advWorkerId").value);
-      renderAttendancePage();
-      if (activePage === "dashboard") renderDashboard();
-      showToast("Advance entry removed.");
+      renderAdvModalList();
+      renderActiveView();
+      showToast("Kharchi deleted.");
     });
 
-    // Slip Modal Events
+    // OT Modal
+    document.querySelectorAll(".ot-preset[data-ot-val]").forEach((btn) => {
+      on(btn, "click", () => {
+        $("otHoursInput").value = btn.getAttribute("data-ot-val");
+        saveOtHours(btn.getAttribute("data-ot-val"));
+      });
+    });
+    on($("otSaveBtn"), "click", () => saveOtHours($("otHoursInput").value));
+    on($("otCancelBtn"), "click", () => closeModal("otModal"));
+    on($("otCloseIconBtn"), "click", () => closeModal("otModal"));
+
+    // Slip Modal
     on($("slipMonthInput"), "change", (e) => {
-      const wk = getWorkerById(activeSlipWorkerId);
-      if (wk && e.target.value) renderSlipSheet(wk, e.target.value);
+      const wk = getWorker(activeSlipWorkerId);
+      if (wk && e.target.value) renderReceiptSlip(wk, e.target.value);
     });
-    on($("slipCloseBtn"), "click", () => closeModal("slipModal"));
     on($("slipCloseIconBtn"), "click", () => closeModal("slipModal"));
-
     on($("slipCopyBtn"), "click", () => {
-      const wk = getWorkerById(activeSlipWorkerId);
+      const wk = getWorker(activeSlipWorkerId);
       if (!wk) return;
-      const ym = $("slipMonthInput").value || selectedMonth;
-      copyTextSafe(buildSlipText(wk, ym)).then(() => showToast("Slip text copied!"));
+      copyTextSafe(buildSlipText(wk, $("slipMonthInput").value || selectedMonth)).then(() => showToast("Slip copied!"));
     });
     on($("slipWaBtn"), "click", () => {
-      const wk = getWorkerById(activeSlipWorkerId);
+      const wk = getWorker(activeSlipWorkerId);
       if (!wk) return;
-      const ym = $("slipMonthInput").value || selectedMonth;
-      const txt = buildSlipText(wk, ym);
+      const txt = buildSlipText(wk, $("slipMonthInput").value || selectedMonth);
       copyTextSafe(txt);
       window.open(waUrl(wk.phone, txt), "_blank", "noopener");
-      showToast("WhatsApp slip ready!");
     });
     on($("slipPrintBtn"), "click", () => {
-      document.body.classList.remove("printing-dash");
       document.body.classList.add("printing-slip");
       window.print();
     });
+    window.addEventListener("afterprint", () => document.body.classList.remove("printing-slip"));
 
-    // Clean print flags after print finishes
-    window.addEventListener("afterprint", () => {
-      document.body.classList.remove("printing-slip", "printing-dash");
-    });
-
-    // Backdrop & Escape close for modals
+    // Close modals on backdrop / Escape
     document.querySelectorAll(".modal-backdrop").forEach((bd) => {
-      on(bd, "click", (e) => {
-        if (e.target === bd) closeModal(bd.id);
-      });
+      on(bd, "click", (e) => { if (e.target === bd) closeModal(bd.id); });
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -1392,7 +1334,7 @@
       }
     });
 
-    // PWA Install Prompt
+    // PWA Install
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
@@ -1413,13 +1355,9 @@
         .catch(() => {});
     }
 
-    // Initial render
-    renderAttendancePage();
+    renderHome();
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
 })();
