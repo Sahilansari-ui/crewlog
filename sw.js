@@ -1,10 +1,10 @@
-const CACHE_NAME = "haajribook-v2";
+const CACHE_NAME = "haajribook-v3";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=2",
-  "./app.js?v=2",
-  "./manifest.json"
+  "./style.css?v=3",
+  "./app.js?v=3",
+  "./manifest.json?v=3"
 ];
 
 self.addEventListener("install", (event) => {
