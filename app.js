@@ -1,6 +1,6 @@
 /* =====================================================================
-   HaajriBook v3 — Decimal Precision, Salary Settlement & Android Back Fix
-   Uses same storage key (crewlog_data_v1) so existing staff stays safe
+   HaajriBook v4 — Highlighted Slip Boxes • Digital Sign Pad • Full A4 Print
+   Decimal Precision • Salary Settlement • Android Back Fix • Same Storage Key
    ===================================================================== */
 (function () {
   "use strict";
@@ -20,7 +20,14 @@
   let advFilterDateOnly = null;
   let deferredInstallPrompt = null;
 
-  // Navigation / modal history tracking (fixes Android Back closing the whole app!)
+  // Signature pad state
+  let activeSignRole = "owner"; // "owner" | "staff"
+  let signDrawing = false;
+  let signHasInk = false;
+  let signCanvasW = 360;
+  let signCanvasH = 190;
+
+  // Navigation / modal history tracking (Android Back button safe)
   const modalStack = [];
   let ignoreNextPop = false;
 
@@ -126,6 +133,11 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function safePngDataUrl(val) {
+    const s = String(val || "");
+    return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s) ? s : "";
   }
 
   function makeId(prefix) {
@@ -241,11 +253,40 @@
   /* ---------- STORAGE (BACKWARD-COMPATIBLE WITH crewlog_data_v1) ---------- */
   function defaultState() {
     return {
-      meta: { teamName: "", teamPhone: "" },
+      meta: { teamName: "", teamPhone: "", defaultOwnerSign: "" },
       workers: [],
       attendance: {},
       advances: [],
-      payments: []
+      payments: [],
+      slipSigns: {}
+    };
+  }
+
+  function normalizeState(p) {
+    const rawSigns = p && p.slipSigns && typeof p.slipSigns === "object" ? p.slipSigns : {};
+    const slipSigns = {};
+    Object.keys(rawSigns).forEach((k) => {
+      const entry = rawSigns[k] || {};
+      const own = safePngDataUrl(entry.owner);
+      const stf = safePngDataUrl(entry.staff);
+      if (own || stf) slipSigns[k] = { owner: own, staff: stf };
+    });
+
+    return {
+      meta: {
+        teamName: String((p && p.meta && p.meta.teamName) || ""),
+        teamPhone: String((p && p.meta && p.meta.teamPhone) || ""),
+        defaultOwnerSign: safePngDataUrl(p && p.meta && p.meta.defaultOwnerSign)
+      },
+      workers: Array.isArray(p && p.workers) ? p.workers.map((w) => ({
+        ...w,
+        dailyWage: round2(w.dailyWage),
+        otRate: round2(w.otRate)
+      })) : [],
+      attendance: p && p.attendance && typeof p.attendance === "object" ? p.attendance : {},
+      advances: Array.isArray(p && p.advances) ? p.advances : [],
+      payments: Array.isArray(p && p.payments) ? p.payments : [],
+      slipSigns
     };
   }
 
@@ -253,21 +294,7 @@
     try {
       const raw = localStorage.getItem(DATA_KEY);
       if (!raw) return defaultState();
-      const p = JSON.parse(raw);
-      return {
-        meta: {
-          teamName: String((p && p.meta && p.meta.teamName) || ""),
-          teamPhone: String((p && p.meta && p.meta.teamPhone) || "")
-        },
-        workers: Array.isArray(p && p.workers) ? p.workers.map((w) => ({
-          ...w,
-          dailyWage: round2(w.dailyWage),
-          otRate: round2(w.otRate)
-        })) : [],
-        attendance: p && p.attendance && typeof p.attendance === "object" ? p.attendance : {},
-        advances: Array.isArray(p && p.advances) ? p.advances : [],
-        payments: Array.isArray(p && p.payments) ? p.payments : []
-      };
+      return normalizeState(JSON.parse(raw));
     } catch (_) {
       return defaultState();
     }
@@ -279,6 +306,25 @@
     } catch (_) {
       showToast("Storage full — save JSON backup and clear old logs.");
     }
+  }
+
+  function signKey(workerId, ym) {
+    return `${workerId}_${ym}`;
+  }
+
+  function getSlipSign(workerId, ym, role) {
+    const rec = state.slipSigns[signKey(workerId, ym)];
+    return rec ? safePngDataUrl(rec[role]) : "";
+  }
+
+  function setSlipSign(workerId, ym, role, dataUrl) {
+    const key = signKey(workerId, ym);
+    if (!state.slipSigns[key]) state.slipSigns[key] = { owner: "", staff: "" };
+    state.slipSigns[key][role] = safePngDataUrl(dataUrl);
+    if (!state.slipSigns[key].owner && !state.slipSigns[key].staff) {
+      delete state.slipSigns[key];
+    }
+    saveState();
   }
 
   function getWorker(id) {
@@ -360,7 +406,7 @@
     const balance = round2(dueBeforePay - totalPaid);
     const workDays = round2(pCount + hCount * 0.5);
 
-    let payState = "due"; // "paid" | "partial" | "due"
+    let payState = "due";
     if (totalPaid > 0 && balance <= 0.009) payState = "paid";
     else if (totalPaid > 0 && balance > 0.009) payState = "partial";
     else if (gross > 0 && dueBeforePay <= 0.009) payState = "paid";
@@ -407,15 +453,10 @@
 
     if (!fromPop && nextView !== activeView) {
       try {
-        if (nextView === "home") {
-          history.replaceState({ app: "hb", view: "home" }, "");
-        } else if (nextView === "worker") {
-          history.pushState({ app: "hb", view: "worker", workerId: nextWorker }, "");
-        } else if (activeView === "home") {
-          history.pushState({ app: "hb", view: nextView }, "");
-        } else {
-          history.replaceState({ app: "hb", view: nextView }, "");
-        }
+        if (nextView === "home") history.replaceState({ app: "hb", view: "home" }, "");
+        else if (nextView === "worker") history.pushState({ app: "hb", view: "worker", workerId: nextWorker }, "");
+        else if (activeView === "home") history.pushState({ app: "hb", view: nextView }, "");
+        else history.replaceState({ app: "hb", view: nextView }, "");
       } catch (_) {}
     }
 
@@ -439,9 +480,7 @@
     el.classList.add("open");
     modalStack.push(id);
     document.body.classList.add("modal-open");
-    try {
-      history.pushState({ app: "hb", modal: id, view: activeView, workerId: activeWorkerId }, "");
-    } catch (_) {}
+    try { history.pushState({ app: "hb", modal: id, view: activeView, workerId: activeWorkerId }, ""); } catch (_) {}
   }
 
   function closeModal(id, fromPop = false) {
@@ -493,9 +532,7 @@
             <strong>No staff added yet</strong>
             <p>Add your staff or labour once, then tap anyone's card to mark the whole month or settle salary.</p>
             <div class="empty-actions">
-              <button type="button" class="btn btn-brand" id="emptyAddBtn">
-                <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg> Add First Staff
-              </button>
+              <button type="button" class="btn btn-brand" id="emptyAddBtn"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg> Add First Staff</button>
               <button type="button" class="btn" id="emptyDemoBtn">Load Demo Team</button>
             </div>
           </div>
@@ -505,11 +542,7 @@
       on($("emptyDemoBtn"), "click", loadDemoData);
     } else {
       const q = ($("homeSearch").value || "").trim().toLowerCase();
-      const filtered = summaries.filter((m) => {
-        if (!q) return true;
-        return `${m.worker.name || ""} ${m.worker.role || ""}`.toLowerCase().includes(q);
-      });
-
+      const filtered = summaries.filter((m) => !q || `${m.worker.name || ""} ${m.worker.role || ""}`.toLowerCase().includes(q));
       if (!filtered.length) {
         grid.innerHTML = `<div class="card" style="grid-column:1 / -1;"><div class="empty-state"><strong>No matching staff</strong><p>Clear your search box to see everyone.</p></div></div>`;
       } else {
@@ -523,15 +556,12 @@
             m.totalAdv > 0 ? `<span class="mini-chip adv">Adv ${fmtINR(m.totalAdv)}</span>` : "",
             m.totalPaid > 0 ? `<span class="mini-chip paid">Paid ${fmtINR(m.totalPaid)}</span>` : ""
           ].filter(Boolean).join("");
-
           const statusTag = m.payState === "paid" && m.gross > 0
             ? `<span class="pay-status paid">PAID</span>`
             : m.payState === "partial"
               ? `<span class="pay-status partial">PARTIAL</span>`
               : `<span class="pay-status due">DUE</span>`;
-
           const balCls = m.balance < -0.004 ? " neg" : m.payState === "paid" && m.gross > 0 ? " settled" : "";
-
           return `
             <div class="staff-card" data-open-worker="${escHtml(w.id)}" role="button" tabindex="0">
               <div class="avatar">${escHtml(initials(w.name))}</div>
@@ -554,7 +584,6 @@
       }
     }
 
-    // 7-day mini bars
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
@@ -567,7 +596,6 @@
     }
     const maxSum = Math.max(1, ...days.map((d) => d.sum));
     $("trendTodayNote").textContent = `Today: ${fmtINR(days[days.length - 1].sum)}`;
-
     $("miniBars").innerHTML = days.map((d) => {
       const pct = d.sum > 0 ? Math.max(8, Math.round((d.sum / maxSum) * 100)) : 4;
       return `
@@ -604,12 +632,8 @@
     $("wkViewName").textContent = wk.name;
     $("wkViewRoleChip").textContent = wk.role || "Staff";
     $("wkViewWageChip").textContent = `${fmtINR(wk.dailyWage)}/day`;
-    if (wk.otRate > 0) {
-      $("wkViewOtChip").style.display = "inline-block";
-      $("wkViewOtChip").textContent = `OT ${fmtINR(wk.otRate)}/hr`;
-    } else {
-      $("wkViewOtChip").style.display = "none";
-    }
+    if (wk.otRate > 0) { $("wkViewOtChip").style.display = "inline-block"; $("wkViewOtChip").textContent = `OT ${fmtINR(wk.otRate)}/hr`; }
+    else $("wkViewOtChip").style.display = "none";
 
     $("wkMonthLabel").textContent = formatMonthLabel(selectedMonth);
     updateWorkerStatsOnly(wk);
@@ -619,22 +643,13 @@
     const todayNum = Number(todayIso.slice(8, 10));
     const fillBtn = $("wkFillPresentBtn");
     const fillLbl = $("wkFillLabel");
-
-    if (selectedMonth === curYm) {
-      fillLbl.textContent = `Fill 1→${todayNum} P`;
-      fillBtn.disabled = false;
-    } else if (selectedMonth < curYm) {
-      fillLbl.textContent = "Fill Full Month P";
-      fillBtn.disabled = false;
-    } else {
-      fillLbl.textContent = "Future Month";
-      fillBtn.disabled = true;
-    }
+    if (selectedMonth === curYm) { fillLbl.textContent = `Fill 1→${todayNum} P`; fillBtn.disabled = false; }
+    else if (selectedMonth < curYm) { fillLbl.textContent = "Fill Full Month P"; fillBtn.disabled = false; }
+    else { fillLbl.textContent = "Future Month"; fillBtn.disabled = true; }
 
     const totalDays = daysInMonth(selectedMonth);
     const [yr, mo] = selectedMonth.split("-").map(Number);
     const rows = [];
-
     for (let day = 1; day <= totalDays; day++) {
       const dd = String(day).padStart(2, "0");
       const iso = `${selectedMonth}-${dd}`;
@@ -643,7 +658,6 @@
       const isToday = iso === todayIso;
       const isFuture = iso > todayIso;
       const isSun = dt.getDay() === 0;
-
       const rec = getDayRec(iso, wk.id);
       const dayAdv = workerAdvOnDate(wk.id, iso);
 
@@ -654,7 +668,6 @@
             <span class="d-num">${dd}${isToday ? '<span class="today-tag">T</span>' : ""}</span>
             <span class="d-day">${escHtml(dayName)}</span>
           </div>
-
           <div class="circle-group">
             <button type="button" class="c-btn p${rec.status === "P" ? " active" : ""}" data-wk-mark="P" aria-label="Present">P</button>
             <button type="button" class="c-btn h${rec.status === "H" ? " active" : ""}" data-wk-mark="H" aria-label="Half Day">H</button>
@@ -662,20 +675,16 @@
             <button type="button" class="c-btn o${rec.status === "O" ? " active" : ""}" data-wk-mark="O" aria-label="Week Off">O</button>
             <button type="button" class="c-btn ot${rec.ot > 0 ? " active" : ""}" data-wk-ot="1" aria-label="Overtime">${rec.ot > 0 ? `${fmtNum(rec.ot)}h` : "OT"}</button>
           </div>
-
-          <button type="button" class="adv-chip-btn${dayAdv > 0 ? " has-adv" : ""}" data-wk-adv="1">
-            ${dayAdv > 0 ? fmtINR(dayAdv) : "+ ₹"}
-          </button>
+          <button type="button" class="adv-chip-btn${dayAdv > 0 ? " has-adv" : ""}" data-wk-adv="1">${dayAdv > 0 ? fmtINR(dayAdv) : "+ ₹"}</button>
         </div>
       `);
     }
     $("workerDaysList").innerHTML = rows.join("");
   }
 
-  /* ---------- VIEW 3: TODAY QUICK ROLL CALL (NO TRUNCATED NAMES!) ---------- */
+  /* ---------- VIEW 3: TODAY QUICK ROLL CALL ---------- */
   function renderTodayView() {
     $("tdDateInput").value = todayDate;
-
     let p = 0, h = 0, a = 0, o = 0, totalPay = 0;
     state.workers.forEach((w) => {
       const rec = getDayRec(todayDate, w.id);
@@ -685,7 +694,6 @@
       else if (rec.status === "O") o += 1;
       totalPay += calcDayPay(w, rec).total;
     });
-
     $("tdSummaryText").textContent = `${p}P • ${h}H • ${a}A • ${o}O`;
     $("tdWageTotal").textContent = fmtINR(totalPay);
 
@@ -700,7 +708,6 @@
       const rec = getDayRec(todayDate, w.id);
       const pay = calcDayPay(w, rec);
       const dayAdv = workerAdvOnDate(w.id, todayDate);
-
       return `
         <div class="today-card" data-td-worker="${escHtml(w.id)}">
           <div class="today-card-head">
@@ -716,7 +723,6 @@
             </div>
             <span class="mini-chip p" style="font-size:12px;padding:4px 9px;">${fmtINR(pay.total)}</span>
           </div>
-
           <div class="circle-group" style="justify-content:space-between;">
             <div style="display:flex;gap:6px;align-items:center;">
               <button type="button" class="c-btn p${rec.status === "P" ? " active" : ""}" data-td-mark="P">P</button>
@@ -727,7 +733,6 @@
             </div>
             ${dayAdv > 0 ? `<span class="mini-chip adv">Kharchi ${fmtINR(dayAdv)}</span>` : ""}
           </div>
-
           <div class="today-card-actions-row">
             <button type="button" class="btn btn-amber btn-sm" data-td-adv="1">+ Kharchi</button>
             <button type="button" class="btn btn-sm" data-td-open="1">Open Full Month &rarr;</button>
@@ -744,7 +749,6 @@
     $("khTabPay").classList.toggle("active", khLedgerTab === "pay");
 
     const wrap = $("kharchiFullList");
-
     if (khLedgerTab === "adv") {
       $("khSecTitle").textContent = "Monthly Kharchi / Advance";
       $("khAddLabel").textContent = "Add Kharchi";
@@ -753,9 +757,7 @@
       const items = state.advances
         .filter((a) => String(a.date || "").startsWith(selectedMonth + "-"))
         .sort((x, y) => String(y.date).localeCompare(String(x.date)));
-      const total = round2(items.reduce((s, a) => s + (Number(a.amount) || 0), 0));
-      $("khMonthTotal").textContent = fmtINR(total);
-
+      $("khMonthTotal").textContent = fmtINR(round2(items.reduce((s, a) => s + (Number(a.amount) || 0), 0)));
       if (!items.length) {
         wrap.innerHTML = `<div class="empty-state" style="padding:28px 16px;"><strong>No kharchi in ${escHtml(formatMonthLabel(selectedMonth))}</strong><p>Tap "+ Add Kharchi" whenever mid-month advance is given.</p></div>`;
         return;
@@ -770,9 +772,7 @@
             </div>
             <div class="adv-item-right">
               <span class="adv-amt">${fmtINR(a.amount)}</span>
-              <button type="button" class="btn btn-danger btn-icon sm" data-del-adv="${escHtml(a.id)}" aria-label="Delete">
-                <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
-              </button>
+              <button type="button" class="btn btn-danger btn-icon sm" data-del-adv="${escHtml(a.id)}" aria-label="Delete"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
             </div>
           </div>
         `;
@@ -785,9 +785,7 @@
       const items = state.payments
         .filter((p) => p.month === selectedMonth || (!p.month && String(p.date || "").startsWith(selectedMonth + "-")))
         .sort((x, y) => String(y.date).localeCompare(String(x.date)));
-      const total = round2(items.reduce((s, p) => s + (Number(p.amount) || 0), 0));
-      $("khMonthTotal").textContent = fmtINR(total);
-
+      $("khMonthTotal").textContent = fmtINR(round2(items.reduce((s, p) => s + (Number(p.amount) || 0), 0)));
       if (!items.length) {
         wrap.innerHTML = `<div class="empty-state" style="padding:28px 16px;"><strong>No salary paid for ${escHtml(formatMonthLabel(selectedMonth))}</strong><p>Tap "+ Pay Salary" to mark partial or full salary settlement.</p></div>`;
         return;
@@ -802,9 +800,7 @@
             </div>
             <div class="adv-item-right">
               <span class="adv-amt pay">${fmtINR(p.amount)}</span>
-              <button type="button" class="btn btn-danger btn-icon sm" data-del-pay="${escHtml(p.id)}" aria-label="Delete">
-                <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
-              </button>
+              <button type="button" class="btn btn-danger btn-icon sm" data-del-pay="${escHtml(p.id)}" aria-label="Delete"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
             </div>
           </div>
         `;
@@ -841,7 +837,6 @@
     const editId = $("wkEditId").value.trim();
     const name = $("wkName").value.trim();
     const wageRaw = parseFloat($("wkDailyWage").value);
-
     if (!name) { showToast("Enter staff name."); $("wkName").focus(); return; }
     if (!Number.isFinite(wageRaw) || wageRaw < 0) { showToast("Enter valid daily wage."); $("wkDailyWage").focus(); return; }
 
@@ -883,6 +878,7 @@
     });
     state.advances = state.advances.filter((a) => a.workerId !== id);
     state.payments = state.payments.filter((p) => p.workerId !== id);
+    Object.keys(state.slipSigns).forEach((k) => { if (k.startsWith(id + "_")) delete state.slipSigns[k]; });
     saveState();
     closeModal("workerModal", true);
     if (activeView === "worker" && activeWorkerId === id) {
@@ -920,7 +916,6 @@
       .filter((a) => a.workerId === wkId && (!dFilter || a.date === dFilter))
       .sort((x, y) => String(y.date).localeCompare(String(x.date)))
       .slice(0, 12);
-
     const wrap = $("advModalListWrap");
     const list = $("advModalList");
     if (!items.length) { wrap.style.display = "none"; list.innerHTML = ""; return; }
@@ -931,9 +926,7 @@
           <strong style="color:var(--h-color);">${fmtINR(a.amount)}</strong>
           <span style="color:var(--muted);"> • ${escHtml(formatINDate(a.date))} • ${escHtml(a.mode || "Cash")}${a.note ? ` • ${escHtml(a.note)}` : ""}</span>
         </div>
-        <button type="button" class="btn btn-danger btn-icon sm" data-m-del-adv="${escHtml(a.id)}" aria-label="Delete">
-          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
-        </button>
+        <button type="button" class="btn btn-danger btn-icon sm" data-m-del-adv="${escHtml(a.id)}" aria-label="Delete"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
       </div>
     `).join("");
   }
@@ -970,7 +963,6 @@
     $("payAmount").value = "";
     $("payNote").value = "";
     $("payMode").value = "Cash";
-
     renderPayModalInfo();
     openModal("payModal");
   }
@@ -1009,9 +1001,7 @@
           <strong style="color:var(--pay-color);">${fmtINR(p.amount)}</strong>
           <span style="color:var(--text-soft);"> • ${escHtml(formatINDate(p.date))} • ${escHtml(p.mode || "Cash")}${p.note ? ` • ${escHtml(p.note)}` : ""}</span>
         </div>
-        <button type="button" class="btn btn-danger btn-icon sm" data-m-del-pay="${escHtml(p.id)}" aria-label="Delete">
-          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
-        </button>
+        <button type="button" class="btn btn-danger btn-icon sm" data-m-del-pay="${escHtml(p.id)}" aria-label="Delete"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
       </div>
     `).join("");
   }
@@ -1029,13 +1019,8 @@
     const defaultNote = amt >= mBefore.balance - 0.01 && mBefore.balance > 0 ? "Full salary paid" : "Part payment";
 
     state.payments.push({
-      id: makeId("p"),
-      workerId: wkId,
-      month: ym,
-      date: dateVal,
-      amount: round2(amt),
-      mode: $("payMode").value || "Cash",
-      note: $("payNote").value.trim() || defaultNote
+      id: makeId("p"), workerId: wkId, month: ym, date: dateVal, amount: round2(amt),
+      mode: $("payMode").value || "Cash", note: $("payNote").value.trim() || defaultNote
     });
     saveState();
     $("payAmount").value = "";
@@ -1072,7 +1057,7 @@
     showToast(hrs > 0 ? `OT ${fmtNum(hrs)}h saved` : "OT cleared");
   }
 
-  /* ---------- RECEIPT SLIP ---------- */
+  /* ---------- RECEIPT SLIP (HIGHLIGHTED EMPLOYER/STAFF + TAP TO SIGN) ---------- */
   function openSlipModal(workerId, ymOverride) {
     const wk = getWorker(workerId);
     if (!wk) return;
@@ -1092,7 +1077,7 @@
 
   function renderReceiptSlip(wk, ym) {
     const m = calcWorkerMonth(wk, ym);
-    const biz = state.meta.teamName.trim() || "HaajriBook";
+    const biz = state.meta.teamName.trim() || "Owner / Employer";
     const bizPhone = state.meta.teamPhone.trim();
     const monLbl = formatMonthLabel(ym);
 
@@ -1110,6 +1095,9 @@
       ? `<div class="rcp-chips">${m.payItems.map((p) => `<span class="rcp-chip pay">Paid ${escHtml(formatINDate(p.date).slice(0, 5))} (${escHtml(p.mode || "Cash")}): ${fmtINR(p.amount)}${p.note ? ` — ${escHtml(p.note)}` : ""}</span>`).join("")}</div>`
       : "";
 
+    const ownerSign = getSlipSign(wk.id, ym, "owner");
+    const staffSign = getSlipSign(wk.id, ym, "staff");
+
     const totalClass = m.balance < -0.004 ? " due" : (m.payState === "paid" && m.gross > 0 ? " settled" : "");
     const totalLabel = m.balance < -0.004 ? "Excess Paid" : (m.payState === "paid" && m.gross > 0 ? "Balance Due (Settled)" : "Remaining Payable");
 
@@ -1118,8 +1106,8 @@
       <div class="rcp-body">
         <div class="rcp-top">
           <div class="rcp-biz">
-            <strong>${escHtml(biz)}</strong>
-            <small>Salary &amp; Attendance Summary${bizPhone ? ` • ${escHtml(bizPhone)}` : ""}</small>
+            <strong>HaajriBook</strong>
+            <small>Attendance &amp; Salary Summary</small>
           </div>
           <div class="rcp-top-right">
             <span class="rcp-month-tag">${escHtml(monLbl)}</span>
@@ -1127,12 +1115,20 @@
           </div>
         </div>
 
-        <div class="rcp-person">
-          <strong class="rcp-name">${escHtml(wk.name)}</strong>
-          <div class="rcp-hl-row">
-            <span class="rcp-hl role">${escHtml(wk.role || "Staff")}</span>
-            <span class="rcp-hl wage">${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` • OT ${fmtINR(wk.otRate)}/h` : ""}</span>
-            ${wk.phone ? `<span class="rcp-hl phone">${escHtml(wk.phone)}</span>` : ""}
+        <div class="rcp-parties-grid">
+          <div class="rcp-owner-box">
+            <span class="rcp-party-kicker">From / Employer</span>
+            <strong class="rcp-owner-name">${escHtml(biz)}</strong>
+            ${bizPhone ? `<span class="rcp-party-phone">Mob: ${escHtml(bizPhone)}</span>` : ""}
+          </div>
+          <div class="rcp-staff-box">
+            <span class="rcp-party-kicker">To / Staff Member</span>
+            <strong class="rcp-name">${escHtml(wk.name)}</strong>
+            <div class="rcp-hl-row">
+              <span class="rcp-hl role">${escHtml(wk.role || "Staff")}</span>
+              <span class="rcp-hl wage">${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` • OT ${fmtINR(wk.otRate)}/h` : ""}</span>
+              ${wk.phone ? `<span class="rcp-hl phone">${escHtml(wk.phone)}</span>` : ""}
+            </div>
           </div>
         </div>
 
@@ -1158,9 +1154,22 @@
           <strong>${fmtINR(m.balance)}</strong>
         </div>
 
-        <div class="rcp-sign">
-          <div>Owner Sign</div>
-          <div>Staff Sign</div>
+        <div class="rcp-sign-grid">
+          <button type="button" class="rcp-sign-btn" data-sign-role="owner" aria-label="Add or edit Owner signature">
+            <span class="rcp-sign-pad-preview${ownerSign ? " signed" : ""}">
+              ${ownerSign ? `<img class="rcp-sign-img" src="${ownerSign}" alt="Owner signature" />` : `<span class="rcp-sign-hint">Tap to sign (optional)</span>`}
+            </span>
+            <span class="rcp-sign-label">Owner Sign</span>
+            <span class="rcp-sign-sub">${ownerSign ? "Tap to edit / remove" : (state.meta.teamName.trim() ? escHtml(state.meta.teamName.trim()) : "Optional digital sign")}</span>
+          </button>
+
+          <button type="button" class="rcp-sign-btn" data-sign-role="staff" aria-label="Add or edit Staff signature">
+            <span class="rcp-sign-pad-preview${staffSign ? " signed" : ""}">
+              ${staffSign ? `<img class="rcp-sign-img" src="${staffSign}" alt="Staff signature" />` : `<span class="rcp-sign-hint">Tap to sign (optional)</span>`}
+            </span>
+            <span class="rcp-sign-label">Staff Sign</span>
+            <span class="rcp-sign-sub">${staffSign ? "Tap to edit / remove" : escHtml(wk.name)}</span>
+          </button>
         </div>
 
         <div class="rcp-foot">
@@ -1169,6 +1178,92 @@
         </div>
       </div>
     `;
+  }
+
+  /* ---------- OPTIONAL ON-SCREEN SIGNATURE PAD ---------- */
+  function setupSignCanvas(existingUrl) {
+    const canvas = $("signCanvas");
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rectW = Math.max(240, Math.floor(canvas.getBoundingClientRect().width) || 380);
+    signCanvasW = rectW;
+    signCanvasH = 190;
+    canvas.width = Math.round(signCanvasW * dpr);
+    canvas.height = Math.round(signCanvasH * dpr);
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, signCanvasW, signCanvasH);
+    ctx.strokeStyle = "#0c1b18";
+    ctx.fillStyle = "#0c1b18";
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    signHasInk = false;
+
+    if (existingUrl) drawImageOnSignCanvas(existingUrl);
+  }
+
+  function drawImageOnSignCanvas(dataUrl) {
+    const canvas = $("signCanvas");
+    if (!canvas || !dataUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, signCanvasW, signCanvasH);
+      const scale = Math.min(signCanvasW / img.width, signCanvasH / img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      ctx.drawImage(img, (signCanvasW - w) / 2, (signCanvasH - h) / 2, w, h);
+      signHasInk = true;
+    };
+    img.src = dataUrl;
+  }
+
+  function openSignModal(role) {
+    if (!activeSlipWorkerId) return;
+    const ym = $("slipMonthInput").value || selectedMonth;
+    activeSignRole = role === "staff" ? "staff" : "owner";
+    const existing = getSlipSign(activeSlipWorkerId, ym, activeSignRole);
+
+    $("signModalTitleText").textContent = activeSignRole === "owner" ? "Owner / Employer Signature" : "Staff Signature";
+    $("signRemoveBtn").style.display = existing ? "inline-flex" : "none";
+
+    const isOwner = activeSignRole === "owner";
+    $("signDefaultWrap").style.display = isOwner ? "flex" : "none";
+    $("signSaveDefaultChk").checked = false;
+    $("signUseSavedBtn").style.display = isOwner && state.meta.defaultOwnerSign ? "inline-flex" : "none";
+
+    openModal("signModal");
+    requestAnimationFrame(() => setupSignCanvas(existing));
+  }
+
+  function clearSignPad() {
+    const canvas = $("signCanvas");
+    if (!canvas) return;
+    canvas.getContext("2d").clearRect(0, 0, signCanvasW, signCanvasH);
+    signHasInk = false;
+  }
+
+  function getCanvasPoint(canvas, e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function handleSaveSign() {
+    if (!activeSlipWorkerId) return;
+    if (!signHasInk) { showToast("Draw a signature first, or press Cancel."); return; }
+    const ym = $("slipMonthInput").value || selectedMonth;
+    const dataUrl = $("signCanvas").toDataURL("image/png");
+
+    setSlipSign(activeSlipWorkerId, ym, activeSignRole, dataUrl);
+    if (activeSignRole === "owner" && $("signSaveDefaultChk").checked) {
+      state.meta.defaultOwnerSign = dataUrl;
+      saveState();
+    }
+    closeModal("signModal");
+    refreshOpenSlip();
+    showToast(`${activeSignRole === "owner" ? "Owner" : "Staff"} sign added!`);
   }
 
   function buildSlipText(wk, ym) {
@@ -1243,16 +1338,7 @@
         const parsed = JSON.parse(String(reader.result || ""));
         if (!parsed || !Array.isArray(parsed.workers)) throw new Error("Invalid file");
         if (!confirm(`Restore ${parsed.workers.length} staff and all saved records? This replaces current device data.`)) return;
-        state = {
-          meta: {
-            teamName: String((parsed.meta && parsed.meta.teamName) || ""),
-            teamPhone: String((parsed.meta && parsed.meta.teamPhone) || "")
-          },
-          workers: parsed.workers.map((w) => ({ ...w, dailyWage: round2(w.dailyWage), otRate: round2(w.otRate) })),
-          attendance: parsed.attendance && typeof parsed.attendance === "object" ? parsed.attendance : {},
-          advances: Array.isArray(parsed.advances) ? parsed.advances : [],
-          payments: Array.isArray(parsed.payments) ? parsed.payments : []
-        };
+        state = normalizeState(parsed);
         saveState();
         switchView("home", null, true);
         showToast("Backup restored successfully!");
@@ -1295,7 +1381,7 @@
   function shareApp() {
     const data = {
       title: "HaajriBook — Staff Attendance & Salary",
-      text: "Track full-month attendance (P/H/A/Off), OT, Kharchi, Salary Paid & clean WhatsApp slips — free & offline.",
+      text: "Track full-month attendance (P/H/A/Off), OT, Kharchi, Salary Paid & clean A4/WhatsApp slips — free & offline.",
       url: "https://sahilansari-ui.github.io/crewlog/"
     };
     if (navigator.share) navigator.share(data).catch(() => {});
@@ -1304,52 +1390,34 @@
 
   /* ---------- INIT ---------- */
   function init() {
-    // Smooth Splash fade-out (with safety timer so it can never block UI)
     const splash = $("appSplash");
     if (splash) {
       setTimeout(() => splash.classList.add("hide"), 720);
       setTimeout(() => { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 1300);
     }
 
-    // Seed base history state for Android Back handling
     try { history.replaceState({ app: "hb", view: "home" }, ""); } catch (_) {}
-
     window.addEventListener("popstate", (e) => {
       if (ignoreNextPop) { ignoreNextPop = false; return; }
-      if (modalStack.length > 0) {
-        closeModal(modalStack[modalStack.length - 1], true);
-        return;
-      }
-      if (e.state && e.state.view) {
-        switchView(e.state.view, e.state.workerId || null, true);
-      } else if (activeView !== "home") {
-        switchView("home", null, true);
-      }
+      if (modalStack.length > 0) { closeModal(modalStack[modalStack.length - 1], true); return; }
+      if (e.state && e.state.view) switchView(e.state.view, e.state.workerId || null, true);
+      else if (activeView !== "home") switchView("home", null, true);
     });
 
-    let savedTheme = "light";
-    let savedLang = "en";
-    try {
-      savedTheme = localStorage.getItem(THEME_KEY) || "light";
-      savedLang = localStorage.getItem(LANG_KEY) || "en";
-    } catch (_) {}
+    let savedTheme = "light", savedLang = "en";
+    try { savedTheme = localStorage.getItem(THEME_KEY) || "light"; savedLang = localStorage.getItem(LANG_KEY) || "en"; } catch (_) {}
     applyTheme(savedTheme);
     applyLanguage(savedLang);
 
-    // Topbar
     on($("topBrandBtn"), "click", () => switchView("home"));
     on($("topBrandBtn"), "keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); switchView("home"); } });
     on($("langSelect"), "change", (e) => applyLanguage(e.target.value));
-    on($("themeToggleBtn"), "click", () => {
-      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
-    });
+    on($("themeToggleBtn"), "click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
 
-    // Bottom / Sidebar Navigation
     document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
       on(btn, "click", () => switchView(btn.getAttribute("data-view")));
     });
 
-    // Home Dashboard
     on($("homePrevMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, -1); renderHome(); });
     on($("homeNextMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, 1); renderHome(); });
     on($("homeSearch"), "input", renderHome);
@@ -1359,7 +1427,6 @@
       if (card) switchView("worker", card.getAttribute("data-open-worker"));
     });
 
-    // Worker View
     on($("wkBackBtn"), "click", () => {
       if (history.state && history.state.view === "worker" && !history.state.modal) {
         try { history.back(); return; } catch (_) {}
@@ -1376,7 +1443,6 @@
       const todayIso = localDateStr();
       const curYm = todayIso.slice(0, 7);
       if (selectedMonth > curYm) { showToast("Future month cannot be auto-filled."); return; }
-
       const maxDay = selectedMonth === curYm ? Number(todayIso.slice(8, 10)) : daysInMonth(selectedMonth);
       let count = 0;
       for (let d = 1; d <= maxDay; d++) {
@@ -1399,9 +1465,7 @@
           if (!Object.keys(state.attendance[d]).length) delete state.attendance[d];
         }
       });
-      saveState();
-      renderWorkerView();
-      showToast("Month marks cleared.");
+      saveState(); renderWorkerView(); showToast("Month marks cleared.");
     });
 
     on($("workerDaysList"), "click", (e) => {
@@ -1414,7 +1478,6 @@
       const markBtn = e.target.closest("[data-wk-mark]");
       const otBtn = e.target.closest("[data-wk-ot]");
       const advBtn = e.target.closest("[data-wk-adv]");
-
       if (markBtn) {
         const targetStatus = markBtn.getAttribute("data-wk-mark");
         const cur = getDayRec(iso, wk.id);
@@ -1424,10 +1487,7 @@
 
         row.querySelectorAll("[data-wk-mark]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-wk-mark") === nextStatus));
         const rowOtBtn = row.querySelector("[data-wk-ot]");
-        if (rowOtBtn) {
-          rowOtBtn.classList.toggle("active", nextOt > 0);
-          rowOtBtn.textContent = nextOt > 0 ? `${fmtNum(nextOt)}h` : "OT";
-        }
+        if (rowOtBtn) { rowOtBtn.classList.toggle("active", nextOt > 0); rowOtBtn.textContent = nextOt > 0 ? `${fmtNum(nextOt)}h` : "OT"; }
         updateWorkerStatsOnly(wk);
       } else if (otBtn) openOtModal(wk.id, iso);
       else if (advBtn) openAdvModal(wk.id, iso, true);
@@ -1442,43 +1502,34 @@
     on($("wkDockPayBtn"), "click", () => { if (activeWorkerId) openPayModal(activeWorkerId, selectedMonth); });
     on($("wkDockSlipBtn"), "click", () => { if (activeWorkerId) openSlipModal(activeWorkerId, selectedMonth); });
 
-    // Today View
     on($("tdPrevBtn"), "click", () => { todayDate = shiftDate(todayDate, -1); renderTodayView(); });
     on($("tdNextBtn"), "click", () => { todayDate = shiftDate(todayDate, 1); renderTodayView(); });
     on($("tdTodayBtn"), "click", () => { todayDate = localDateStr(); renderTodayView(); });
     on($("tdDateInput"), "change", (e) => { if (e.target.value) { todayDate = e.target.value; renderTodayView(); } });
     on($("tdMarkAllBtn"), "click", () => {
       if (!state.workers.length) { showToast("Add staff first."); return; }
-      state.workers.forEach((w) => {
-        const cur = getDayRec(todayDate, w.id);
-        setDayRec(todayDate, w.id, "P", cur.ot);
-      });
-      renderTodayView();
-      showToast(`All marked Present (${formatINDate(todayDate)})`);
+      state.workers.forEach((w) => { const cur = getDayRec(todayDate, w.id); setDayRec(todayDate, w.id, "P", cur.ot); });
+      renderTodayView(); showToast(`All marked Present (${formatINDate(todayDate)})`);
     });
 
     on($("todayList"), "click", (e) => {
-      const card = e.target.closest("[data-td-worker]");
-      if (!card) return;
+      const card = e.target.closest("[data-td-worker]"); if (!card) return;
       const wId = card.getAttribute("data-td-worker");
       const markBtn = e.target.closest("[data-td-mark]");
       const otBtn = e.target.closest("[data-td-ot]");
       const advBtn = e.target.closest("[data-td-adv]");
       const openBtn = e.target.closest("[data-td-open]");
-
       if (markBtn) {
         const st = markBtn.getAttribute("data-td-mark");
         const cur = getDayRec(todayDate, wId);
         const nextSt = cur.status === st ? "" : st;
         const nextOt = (nextSt === "A" || nextSt === "") ? 0 : cur.ot;
-        setDayRec(todayDate, wId, nextSt, nextOt);
-        renderTodayView();
+        setDayRec(todayDate, wId, nextSt, nextOt); renderTodayView();
       } else if (otBtn) openOtModal(wId, todayDate);
       else if (advBtn) openAdvModal(wId, todayDate, false);
       else if (openBtn) { selectedMonth = todayDate.slice(0, 7); switchView("worker", wId); }
     });
 
-    // Kharchi / Payments Ledger View
     on($("khPrevMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, -1); renderKharchiView(); });
     on($("khNextMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, 1); renderKharchiView(); });
     on($("khTabAdv"), "click", () => { khLedgerTab = "adv"; renderKharchiView(); });
@@ -1503,7 +1554,6 @@
       }
     });
 
-    // More View
     on($("saveSiteBtn"), "click", () => {
       state.meta.teamName = $("teamName").value.trim();
       state.meta.teamPhone = $("teamPhone").value.trim();
@@ -1521,12 +1571,11 @@
     on($("moreDemoBtn"), "click", loadDemoData);
     on($("moreClearAllBtn"), "click", () => {
       if (!state.workers.length && !state.advances.length && !state.payments.length) { showToast("No saved data."); return; }
-      if (confirm("Delete ALL staff, attendance, kharchi & salary payments from this device?")) {
+      if (confirm("Delete ALL staff, attendance, kharchi, salary payments & signs from this device?")) {
         state = defaultState(); saveState(); renderActiveView(); showToast("All data cleared.");
       }
     });
 
-    // Worker Modal + Monthly->Daily helper
     on($("workerForm"), "submit", handleWorkerSave);
     on($("wkDeleteBtn"), "click", handleWorkerDelete);
     on($("wkCancelBtn"), "click", () => closeModal("workerModal"));
@@ -1539,75 +1588,102 @@
       showToast(`Daily rate set to ₹${round2(m / d)}`);
     });
 
-    // Kharchi Modal
     on($("advWorkerSelect"), "change", renderAdvModalList);
     on($("advDate"), "change", renderAdvModalList);
     on($("advSaveBtn"), "click", handleSaveAdv);
     on($("advCloseBtn"), "click", () => closeModal("advModal"));
     on($("advCloseIconBtn"), "click", () => closeModal("advModal"));
     on($("advModalList"), "click", (e) => {
-      const del = e.target.closest("[data-m-del-adv]");
-      if (!del) return;
+      const del = e.target.closest("[data-m-del-adv]"); if (!del) return;
       state.advances = state.advances.filter((a) => a.id !== del.getAttribute("data-m-del-adv"));
       saveState(); renderAdvModalList(); renderActiveView(); refreshOpenSlip(); showToast("Kharchi deleted.");
     });
 
-    // Pay Salary Modal
     on($("payWorkerSelect"), "change", renderPayModalInfo);
     on($("payMonth"), "change", renderPayModalInfo);
-    on($("payFillFullBtn"), "click", () => {
-      const val = $("payFillFullBtn").getAttribute("data-fill-amt");
-      if (val) $("payAmount").value = val;
-    });
+    on($("payFillFullBtn"), "click", () => { const val = $("payFillFullBtn").getAttribute("data-fill-amt"); if (val) $("payAmount").value = val; });
     on($("paySaveBtn"), "click", handleSavePay);
     on($("payCloseBtn"), "click", () => closeModal("payModal"));
     on($("payCloseIconBtn"), "click", () => closeModal("payModal"));
     on($("payModalList"), "click", (e) => {
-      const del = e.target.closest("[data-m-del-pay]");
-      if (!del) return;
+      const del = e.target.closest("[data-m-del-pay]"); if (!del) return;
       state.payments = state.payments.filter((p) => p.id !== del.getAttribute("data-m-del-pay"));
       saveState(); renderPayModalInfo(); renderActiveView(); refreshOpenSlip(); showToast("Payment removed.");
     });
 
-    // OT Modal
     document.querySelectorAll(".ot-preset[data-ot-val]").forEach((btn) => {
-      on(btn, "click", () => {
-        $("otHoursInput").value = btn.getAttribute("data-ot-val");
-        saveOtHours(btn.getAttribute("data-ot-val"));
-      });
+      on(btn, "click", () => { $("otHoursInput").value = btn.getAttribute("data-ot-val"); saveOtHours(btn.getAttribute("data-ot-val")); });
     });
     on($("otSaveBtn"), "click", () => saveOtHours($("otHoursInput").value));
     on($("otCancelBtn"), "click", () => closeModal("otModal"));
     on($("otCloseIconBtn"), "click", () => closeModal("otModal"));
 
-    // Slip Modal
-    on($("slipMonthInput"), "change", (e) => {
-      const wk = getWorker(activeSlipWorkerId);
-      if (wk && e.target.value) renderReceiptSlip(wk, e.target.value);
-    });
+    // Receipt Slip + Tap-to-Sign wiring
+    on($("slipMonthInput"), "change", (e) => { const wk = getWorker(activeSlipWorkerId); if (wk && e.target.value) renderReceiptSlip(wk, e.target.value); });
     on($("slipCloseIconBtn"), "click", () => closeModal("slipModal"));
-    on($("slipPayBtn"), "click", () => {
-      if (activeSlipWorkerId) openPayModal(activeSlipWorkerId, $("slipMonthInput").value || selectedMonth);
+    on($("slipPayBtn"), "click", () => { if (activeSlipWorkerId) openPayModal(activeSlipWorkerId, $("slipMonthInput").value || selectedMonth); });
+    on($("receiptSheet"), "click", (e) => {
+      const signBtn = e.target.closest("[data-sign-role]");
+      if (signBtn) openSignModal(signBtn.getAttribute("data-sign-role"));
     });
     on($("slipCopyBtn"), "click", () => {
-      const wk = getWorker(activeSlipWorkerId);
-      if (!wk) return;
+      const wk = getWorker(activeSlipWorkerId); if (!wk) return;
       copyTextSafe(buildSlipText(wk, $("slipMonthInput").value || selectedMonth)).then(() => showToast("Slip copied!"));
     });
     on($("slipWaBtn"), "click", () => {
-      const wk = getWorker(activeSlipWorkerId);
-      if (!wk) return;
+      const wk = getWorker(activeSlipWorkerId); if (!wk) return;
       const txt = buildSlipText(wk, $("slipMonthInput").value || selectedMonth);
-      copyTextSafe(txt);
-      window.open(waUrl(wk.phone, txt), "_blank", "noopener");
+      copyTextSafe(txt); window.open(waUrl(wk.phone, txt), "_blank", "noopener");
     });
-    on($("slipPrintBtn"), "click", () => {
-      document.body.classList.add("printing-slip");
-      window.print();
-    });
+    on($("slipPrintBtn"), "click", () => { document.body.classList.add("printing-slip"); window.print(); });
     window.addEventListener("afterprint", () => document.body.classList.remove("printing-slip"));
 
-    // Backdrop & Escape close
+    // Signature Pad pointer events (finger & mouse)
+    const signCanvas = $("signCanvas");
+    if (signCanvas) {
+      on(signCanvas, "pointerdown", (e) => {
+        e.preventDefault();
+        signDrawing = true;
+        signHasInk = true;
+        try { signCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+        const pt = getCanvasPoint(signCanvas, e);
+        const ctx = signCanvas.getContext("2d");
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+      });
+      on(signCanvas, "pointermove", (e) => {
+        if (!signDrawing) return;
+        e.preventDefault();
+        const pt = getCanvasPoint(signCanvas, e);
+        const ctx = signCanvas.getContext("2d");
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+      });
+      const stopDraw = () => { signDrawing = false; };
+      on(signCanvas, "pointerup", stopDraw);
+      on(signCanvas, "pointercancel", stopDraw);
+      on(signCanvas, "pointerleave", stopDraw);
+    }
+
+    on($("signClearPadBtn"), "click", clearSignPad);
+    on($("signUseSavedBtn"), "click", () => {
+      if (state.meta.defaultOwnerSign) drawImageOnSignCanvas(state.meta.defaultOwnerSign);
+    });
+    on($("signRemoveBtn"), "click", () => {
+      if (!activeSlipWorkerId) return;
+      const ym = $("slipMonthInput").value || selectedMonth;
+      setSlipSign(activeSlipWorkerId, ym, activeSignRole, "");
+      closeModal("signModal");
+      refreshOpenSlip();
+      showToast("Signature removed.");
+    });
+    on($("signSaveBtn"), "click", handleSaveSign);
+    on($("signCancelBtn"), "click", () => closeModal("signModal"));
+    on($("signCloseBtn"), "click", () => closeModal("signModal"));
+
     document.querySelectorAll(".modal-backdrop").forEach((bd) => {
       on(bd, "click", (e) => { if (e.target === bd) closeModal(bd.id); });
     });
@@ -1615,10 +1691,8 @@
       if (e.key === "Escape" && modalStack.length > 0) closeModal(modalStack[modalStack.length - 1]);
     });
 
-    // PWA Install
     window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
+      e.preventDefault(); deferredInstallPrompt = e;
       if ($("installAppBtn")) $("installAppBtn").style.display = "inline-flex";
     });
     on($("installAppBtn"), "click", async () => {
@@ -1629,7 +1703,6 @@
       if ($("installAppBtn")) $("installAppBtn").style.display = "none";
     });
 
-    // Service Worker
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js")
         .then((reg) => { if (reg && reg.update) reg.update().catch(() => {}); })
