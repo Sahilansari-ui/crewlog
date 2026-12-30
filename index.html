@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HaajriBook — Staff Attendance, Kharchi &amp; Salary Slip</title>
-  <meta name="description" content="Free, no-login mobile staff attendance register. Track Present, Half-Day, Absent, Week Off, Overtime, Kharchi/Advance, Salary Paid settlements &amp; clean WhatsApp slips." />
+  <title>HaajriBook — Staff Attendance, OT, Extra Piece &amp; Salary Slip</title>
+  <meta name="description" content="Free, no-login mobile staff attendance register. Track Present, Half-Day, Absent, Week Off, Overtime, Extra Piece/Target Bonus, Kharchi/Advance, Salary Paid settlements &amp; clean WhatsApp slips." />
   <meta name="theme-color" content="#0f766e" id="metaThemeColor" />
   <link rel="canonical" href="https://sahilansari-ui.github.io/crewlog/" />
   <link rel="manifest" href="./manifest.json?v=3" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2314b8a6'/%3E%3Cstop offset='100%25' stop-color='%230b4642'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Ctext x='256' y='316' text-anchor='middle' fill='%23ffffff' font-family='system-ui,sans-serif' font-size='190' font-weight='800'%3EHB%3C/text%3E%3C/svg%3E" />
 
   <meta property="og:title" content="HaajriBook — Simple Staff Attendance &amp; Salary Book" />
-  <meta property="og:description" content="Track full-month attendance, overtime, kharchi, salary payments &amp; clean A4/WhatsApp slips — free &amp; private on your phone." />
+  <meta property="og:description" content="Track full-month attendance, overtime, extra pieces, kharchi, salary payments &amp; clean A4/WhatsApp slips — free &amp; private on your phone." />
   <meta property="og:url" content="https://sahilansari-ui.github.io/crewlog/" />
   <meta property="og:type" content="website" />
 
-  <link rel="stylesheet" href="./style.css?v=4" />
+  <link rel="stylesheet" href="./style.css?v=5" />
 </head>
 <body>
 
@@ -192,6 +192,7 @@
                 <span id="wkViewRoleChip" class="wh-chip">Role</span>
                 <span id="wkViewWageChip" class="wh-chip">&#8377;0/day</span>
                 <span id="wkViewOtChip" class="wh-chip" style="display:none;">OT &#8377;0/h</span>
+                <span id="wkViewPieceChip" class="wh-chip" style="display:none;">Extra &#8377;0/pc</span>
               </div>
             </div>
             <button id="wkEditBtn" type="button" class="wh-icon-btn" aria-label="Edit staff details">
@@ -205,6 +206,7 @@
             <div class="wh-stat"><strong id="wkStatA">0</strong><small>Abs</small></div>
             <div class="wh-stat"><strong id="wkStatO">0</strong><small>Off</small></div>
             <div class="wh-stat"><strong id="wkStatOT">0h</strong><small>OT</small></div>
+            <div class="wh-stat"><strong id="wkStatPc">0</strong><small id="wkStatPcLbl">Extra</small></div>
           </div>
         </div>
 
@@ -229,7 +231,7 @@
         <div class="register-card">
           <div class="register-head">
             <span data-i18n="colDate">Date</span>
-            <span>P &bull; H &bull; A &bull; O &bull; OT</span>
+            <span>P &bull; H &bull; A &bull; O &bull; OT / Pc</span>
             <span class="r" data-i18n="colAdv">Adv</span>
           </div>
           <div id="workerDaysList"></div>
@@ -348,11 +350,11 @@
             <h3><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-book"/></svg> <span data-i18n="secGuide">How to Use &amp; Legal</span></h3>
           </div>
           <details class="info-acc" open>
-            <summary>Signatures, A4 Print &amp; Decimal Wages</summary>
+            <summary>Extra Piece Rate, OT, Signatures &amp; A4 Print</summary>
             <ul>
+              <li><strong>Extra Piece / Target Bonus:</strong> Set a default <em>Extra Piece Rate</em> &amp; unit (Piece, Gaadi, Set, Box, Trip) in Staff details. Tap <strong>OT+</strong> on any date to add both Hourly OT and Extra Pieces — you can even change that specific day's piece rate if the model/item rate varies.</li>
               <li><strong>Optional Signatures:</strong> Inside the Salary Slip, tap <em>Owner Sign</em> or <em>Staff Sign</em> to sign on screen (you can save your default Owner sign). Leave blank to print full-width A4 and sign with a pen.</li>
               <li><strong>Kharchi vs Salary Paid:</strong> Mid-month advances stay separate from final salary settlements; slip shows <strong>PAID IN FULL</strong>, <strong>PARTIAL PAID</strong>, or <strong>PENDING</strong>.</li>
-              <li><strong>Decimal Rates:</strong> Enter exact daily wage or OT rate with decimals (like <code>466.67</code>/day or <code>62.50</code>/hr).</li>
             </ul>
           </details>
           <details class="info-acc">
@@ -372,10 +374,10 @@
           <div class="menu-list">
             <a class="menu-row" href="https://sahilansari-ui.github.io/" target="_blank" rel="noopener"><span>Reb ToolBox Hub</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
             <a class="menu-row" href="https://sahilansari-ui.github.io/dailydrop/" target="_blank" rel="noopener"><span>DailyDrop (Milk &amp; Delivery)</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
+            <a class="menu-row" href="https://sahilansari-ui.github.io/ratecard/" target="_blank" rel="noopener"><span>RateCard Studio</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
+            <a class="menu-row" href="https://sahilansari-ui.github.io/rebwell-finance/" target="_blank" rel="noopener"><span>RebWell Finance</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
             <a class="menu-row" href="https://sahilansari-ui.github.io/sarkariphotoresizer/" target="_blank" rel="noopener"><span>Sarkari Photo Resizer</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
             <a class="menu-row" href="https://sahilansari-ui.github.io/resumebiodata/" target="_blank" rel="noopener"><span>RebResume &amp; Biodata</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
-            <a class="menu-row" href="https://sahilansari-ui.github.io/notepress/" target="_blank" rel="noopener"><span>NotePress Pro</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
-            <a class="menu-row" href="https://sahilansari-ui.github.io/rebtyping/" target="_blank" rel="noopener"><span>RebTyping &amp; Calcs</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
           </div>
         </div>
       </section>
@@ -417,7 +419,7 @@
           </div>
           <div class="field">
             <label for="wkRole">Role / Kaam</label>
-            <input id="wkRole" type="text" maxlength="50" placeholder="e.g. Gate Prabhari Sanstha / Guard" />
+            <input id="wkRole" type="text" maxlength="50" placeholder="e.g. Seat Cover Karigar / Operator" />
           </div>
           <div class="field">
             <label for="wkPhone">WhatsApp Mobile (Optional)</label>
@@ -431,6 +433,18 @@
             <div class="field">
               <label for="wkOtRate">OT Rate (&#8377;/hr)</label>
               <input id="wkOtRate" type="number" min="0" step="any" placeholder="e.g. 62.50" inputmode="decimal" />
+            </div>
+          </div>
+
+          <!-- Extra Piece / Target Bonus Default Settings -->
+          <div class="grid-2">
+            <div class="field">
+              <label for="wkPieceRate">Extra Piece Rate (&#8377;/unit)</label>
+              <input id="wkPieceRate" type="number" min="0" step="any" placeholder="e.g. 60 (optional)" inputmode="decimal" />
+            </div>
+            <div class="field">
+              <label for="wkPieceUnit">Unit Name (Optional)</label>
+              <input id="wkPieceUnit" type="text" maxlength="14" placeholder="Piece / Gaadi / Box" />
             </div>
           </div>
 
@@ -574,32 +588,68 @@
     </div>
   </div>
 
-  <!-- MODAL 4: QUICK OVERTIME PICKER -->
+  <!-- MODAL 4: OVERTIME (HOURS) + EXTRA PIECE / TARGET BONUS -->
   <div id="otModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="otModalTitle">
-    <div class="modal-box" style="max-width:360px;">
+    <div class="modal-box" style="max-width:410px;">
       <div class="modal-head">
-        <h3 id="otModalTitle"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-clock"/></svg> <span>Overtime Hours</span></h3>
+        <h3 id="otModalTitle"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-clock"/></svg> <span>Overtime &amp; Extra Piece</span></h3>
         <button id="otCloseIconBtn" type="button" class="btn btn-icon sm" aria-label="Close"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
       </div>
       <div class="modal-body">
         <input id="otWorkerId" type="hidden" value="" />
         <input id="otDate" type="hidden" value="" />
         <div id="otModalSub" style="font-size:13px;font-weight:700;color:var(--text-soft);"></div>
-        <div class="ot-preset-row">
-          <button type="button" class="ot-preset" data-ot-val="0">0h</button>
-          <button type="button" class="ot-preset" data-ot-val="1">1h</button>
-          <button type="button" class="ot-preset" data-ot-val="2">2h</button>
-          <button type="button" class="ot-preset" data-ot-val="3">3h</button>
-          <button type="button" class="ot-preset" data-ot-val="4">4h</button>
+
+        <!-- Hourly OT Section -->
+        <div class="ot-pc-section">
+          <div class="ot-pc-head">
+            <strong>1. Hourly Overtime (OT)</strong>
+            <span id="otRateBadge" class="ot-pc-badge">₹0/hr</span>
+          </div>
+          <div class="ot-preset-row">
+            <button type="button" class="ot-preset" data-ot-val="0">0h</button>
+            <button type="button" class="ot-preset" data-ot-val="1">1h</button>
+            <button type="button" class="ot-preset" data-ot-val="2">2h</button>
+            <button type="button" class="ot-preset" data-ot-val="3">3h</button>
+            <button type="button" class="ot-preset" data-ot-val="4">4h</button>
+          </div>
+          <div class="field" style="margin-top:8px;">
+            <label for="otHoursInput">OT Hours</label>
+            <input id="otHoursInput" type="number" min="0" max="24" step="any" placeholder="0" inputmode="decimal" />
+          </div>
         </div>
-        <div class="field">
-          <label for="otHoursInput">Custom Hours</label>
-          <input id="otHoursInput" type="number" min="0" max="24" step="any" placeholder="0" inputmode="decimal" />
+
+        <!-- Extra Piece / Target Bonus Section -->
+        <div class="ot-pc-section pc">
+          <div class="ot-pc-head">
+            <strong>2. Extra Pieces / Target Work</strong>
+            <span id="pcUnitBadge" class="ot-pc-badge pc">Piece</span>
+          </div>
+          <div class="ot-preset-row pc-row">
+            <button type="button" class="ot-preset pc" data-pc-val="0">0</button>
+            <button type="button" class="ot-preset pc" data-pc-val="1">1</button>
+            <button type="button" class="ot-preset pc" data-pc-val="2">2</button>
+            <button type="button" class="ot-preset pc" data-pc-val="3">3</button>
+            <button type="button" class="ot-preset pc" data-pc-val="4">4</button>
+            <button type="button" class="ot-preset pc" data-pc-val="5">5</button>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="field">
+              <label for="pcQtyInput" id="pcQtyLabel">Extra Qty</label>
+              <input id="pcQtyInput" type="number" min="0" step="any" placeholder="0" inputmode="decimal" />
+            </div>
+            <div class="field">
+              <label for="pcRateInput">Today's Rate (&#8377;/unit)</label>
+              <input id="pcRateInput" type="number" min="0" step="any" placeholder="e.g. 60" inputmode="decimal" />
+            </div>
+          </div>
         </div>
+
+        <div id="otPcPreview" class="ot-pc-preview"></div>
       </div>
       <div class="modal-foot">
         <button id="otCancelBtn" type="button" class="btn btn-sm">Cancel</button>
-        <button id="otSaveBtn" type="button" class="btn btn-brand btn-sm">Save OT</button>
+        <button id="otSaveBtn" type="button" class="btn btn-brand btn-sm">Save Entry</button>
       </div>
     </div>
   </div>
@@ -676,6 +726,6 @@
   <!-- TOAST -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=4"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
