@@ -1,6 +1,6 @@
 /* =====================================================================
-   HaajriBook v4 — Highlighted Slip Boxes • Digital Sign Pad • Full A4 Print
-   Decimal Precision • Salary Settlement • Android Back Fix • Same Storage Key
+   HaajriBook v5 — Extra Piece / Target Bonus + Custom Daily Rate
+   Highlighted Slip Boxes • Digital Sign Pad • Full A4 Print • Same Storage Key
    ===================================================================== */
 (function () {
   "use strict";
@@ -168,6 +168,26 @@
     return Number.isInteger(n) ? String(n) : String(n).replace(/\.?0+$/, "");
   }
 
+  function getUnitName(wk) {
+    const u = String((wk && wk.pieceUnit) || "").trim();
+    return u || "Piece";
+  }
+
+  function getUnitShort(wk) {
+    const u = String((wk && wk.pieceUnit) || "").trim();
+    if (!u) return "pc";
+    return u.length <= 5 ? u : u.slice(0, 4);
+  }
+
+  function formatOtPcBtnText(rec) {
+    const hasOt = rec.ot > 0;
+    const hasPc = rec.pieces > 0;
+    if (hasOt && hasPc) return `${fmtNum(rec.ot)}h·${fmtNum(rec.pieces)}p`;
+    if (hasOt) return `${fmtNum(rec.ot)}h`;
+    if (hasPc) return `${fmtNum(rec.pieces)}p`;
+    return "OT+";
+  }
+
   function localDateStr(d = new Date()) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
@@ -281,7 +301,9 @@
       workers: Array.isArray(p && p.workers) ? p.workers.map((w) => ({
         ...w,
         dailyWage: round2(w.dailyWage),
-        otRate: round2(w.otRate)
+        otRate: round2(w.otRate),
+        pieceRate: Math.max(0, round2(w.pieceRate || 0)),
+        pieceUnit: String(w.pieceUnit || "").trim()
       })) : [],
       attendance: p && p.attendance && typeof p.attendance === "object" ? p.attendance : {},
       advances: Array.isArray(p && p.advances) ? p.advances : [],
@@ -333,19 +355,35 @@
 
   function getDayRec(dateStr, workerId) {
     const rec = state.attendance[dateStr] && state.attendance[dateStr][workerId];
-    return rec
-      ? { status: rec.status || "", ot: Math.max(0, round2(rec.ot)) }
-      : { status: "", ot: 0 };
+    if (!rec) return { status: "", ot: 0, pieces: 0, pieceRate: null };
+    return {
+      status: rec.status || "",
+      ot: Math.max(0, round2(rec.ot)),
+      pieces: Math.max(0, round2(rec.pieces || 0)),
+      pieceRate: rec.pieceRate !== undefined && rec.pieceRate !== null && rec.pieceRate !== ""
+        ? Math.max(0, round2(rec.pieceRate))
+        : null
+    };
   }
 
-  function setDayRec(dateStr, workerId, status, ot) {
+  function setDayRec(dateStr, workerId, status, ot, pieces = 0, pieceRate = null) {
     if (!state.attendance[dateStr]) state.attendance[dateStr] = {};
     const cleanOt = Math.max(0, round2(ot));
-    if (!status && cleanOt === 0) {
+    const cleanPc = Math.max(0, round2(pieces));
+    const cleanPcRate = cleanPc > 0 && pieceRate !== null && pieceRate !== undefined && pieceRate !== ""
+      ? Math.max(0, round2(pieceRate))
+      : null;
+
+    if (!status && cleanOt === 0 && cleanPc === 0) {
       delete state.attendance[dateStr][workerId];
       if (!Object.keys(state.attendance[dateStr]).length) delete state.attendance[dateStr];
     } else {
-      state.attendance[dateStr][workerId] = { status: status || "", ot: cleanOt };
+      const obj = { status: status || "", ot: cleanOt };
+      if (cleanPc > 0) {
+        obj.pieces = cleanPc;
+        if (cleanPcRate !== null) obj.pieceRate = cleanPcRate;
+      }
+      state.attendance[dateStr][workerId] = obj;
     }
     saveState();
   }
@@ -353,9 +391,13 @@
   function calcDayPay(worker, rec) {
     const wage = Math.max(0, round2(worker.dailyWage));
     const otRate = Math.max(0, round2(worker.otRate));
+    const pcRate = rec.pieceRate !== null && rec.pieceRate !== undefined
+      ? Math.max(0, round2(rec.pieceRate))
+      : Math.max(0, round2(worker.pieceRate || 0));
     const base = rec.status === "P" ? wage : rec.status === "H" ? round2(wage * 0.5) : 0;
     const otPay = round2(rec.ot * otRate);
-    return { base, otPay, total: round2(base + otPay) };
+    const piecePay = round2((rec.pieces || 0) * pcRate);
+    return { base, otPay, piecePay, total: round2(base + otPay + piecePay) };
   }
 
   function workerAdvOnDate(workerId, dateStr) {
@@ -369,28 +411,48 @@
   function calcWorkerMonth(worker, ym) {
     let pCount = 0, hCount = 0, aCount = 0, oCount = 0;
     let otHours = 0, basePay = 0, otPay = 0;
+    let totalPieces = 0, piecePay = 0;
+    const pieceItems = [];
     const prefix = ym + "-";
     const wage = Math.max(0, round2(worker.dailyWage));
     const otRate = Math.max(0, round2(worker.otRate));
+    const defPcRate = Math.max(0, round2(worker.pieceRate || 0));
 
-    Object.keys(state.attendance).forEach((d) => {
-      if (!d.startsWith(prefix)) return;
-      const rec = state.attendance[d] && state.attendance[d][worker.id];
-      if (!rec) return;
-      const st = rec.status || "";
-      const ot = Math.max(0, round2(rec.ot));
-      if (st === "P") { pCount += 1; basePay += wage; }
-      else if (st === "H") { hCount += 1; basePay += wage * 0.5; }
-      else if (st === "A") { aCount += 1; }
-      else if (st === "O") { oCount += 1; }
-      otHours += ot;
-      otPay += ot * otRate;
-    });
+    Object.keys(state.attendance)
+      .filter((d) => d.startsWith(prefix))
+      .sort()
+      .forEach((d) => {
+        const rec = state.attendance[d] && state.attendance[d][worker.id];
+        if (!rec) return;
+        const st = rec.status || "";
+        const ot = Math.max(0, round2(rec.ot));
+        const pc = Math.max(0, round2(rec.pieces || 0));
+        const pcRate = rec.pieceRate !== undefined && rec.pieceRate !== null && rec.pieceRate !== ""
+          ? Math.max(0, round2(rec.pieceRate))
+          : defPcRate;
+
+        if (st === "P") { pCount += 1; basePay += wage; }
+        else if (st === "H") { hCount += 1; basePay += wage * 0.5; }
+        else if (st === "A") { aCount += 1; }
+        else if (st === "O") { oCount += 1; }
+
+        otHours += ot;
+        otPay += ot * otRate;
+
+        if (pc > 0) {
+          const amt = round2(pc * pcRate);
+          totalPieces += pc;
+          piecePay += amt;
+          pieceItems.push({ date: d, qty: pc, rate: pcRate, amount: amt });
+        }
+      });
 
     basePay = round2(basePay);
     otHours = round2(otHours);
     otPay = round2(otPay);
-    const gross = round2(basePay + otPay);
+    totalPieces = round2(totalPieces);
+    piecePay = round2(piecePay);
+    const gross = round2(basePay + otPay + piecePay);
 
     const advItems = state.advances
       .filter((a) => a.workerId === worker.id && String(a.date || "").startsWith(prefix))
@@ -413,8 +475,9 @@
 
     return {
       worker, ym, pCount, hCount, aCount, oCount,
-      workDays, otHours, basePay, otPay, gross,
-      advItems, totalAdv, dueBeforePay,
+      workDays, otHours, basePay, otPay,
+      totalPieces, piecePay, pieceItems,
+      gross, advItems, totalAdv, dueBeforePay,
       payItems, totalPaid, balance, payState
     };
   }
@@ -530,7 +593,7 @@
         <div class="card" style="grid-column:1 / -1;">
           <div class="empty-state">
             <strong>No staff added yet</strong>
-            <p>Add your staff or labour once, then tap anyone's card to mark the whole month or settle salary.</p>
+            <p>Add your staff or labour once, then tap anyone's card to mark the whole month, log extra pieces or settle salary.</p>
             <div class="empty-actions">
               <button type="button" class="btn btn-brand" id="emptyAddBtn"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg> Add First Staff</button>
               <button type="button" class="btn" id="emptyDemoBtn">Load Demo Team</button>
@@ -548,11 +611,13 @@
       } else {
         grid.innerHTML = filtered.map((m) => {
           const w = m.worker;
+          const unitShort = getUnitShort(w);
           const chips = [
             `<span class="mini-chip p">${m.pCount}P</span>`,
             m.hCount > 0 ? `<span class="mini-chip h">${m.hCount}H</span>` : "",
             m.aCount > 0 ? `<span class="mini-chip a">${m.aCount}A</span>` : "",
             m.oCount > 0 ? `<span class="mini-chip">${m.oCount}O</span>` : "",
+            m.totalPieces > 0 ? `<span class="mini-chip pc">+${fmtNum(m.totalPieces)} ${escHtml(unitShort)} (${fmtINR(m.piecePay)})</span>` : "",
             m.totalAdv > 0 ? `<span class="mini-chip adv">Adv ${fmtINR(m.totalAdv)}</span>` : "",
             m.totalPaid > 0 ? `<span class="mini-chip paid">Paid ${fmtINR(m.totalPaid)}</span>` : ""
           ].filter(Boolean).join("");
@@ -570,6 +635,7 @@
                 <div class="staff-hl-row">
                   <span class="role-tag">${escHtml(w.role || "Staff")}</span>
                   <span class="wage-tag">${fmtINR(w.dailyWage)}/day</span>
+                  ${w.pieceRate > 0 ? `<span class="pc-tag">+${fmtINR(w.pieceRate)}/${escHtml(unitShort)}</span>` : ""}
                 </div>
                 <div class="staff-chips">${chips}</div>
               </div>
@@ -616,6 +682,8 @@
     $("wkStatA").textContent = String(m.aCount);
     $("wkStatO").textContent = String(m.oCount);
     $("wkStatOT").textContent = `${fmtNum(m.otHours)}h`;
+    $("wkStatPc").textContent = fmtNum(m.totalPieces);
+    $("wkStatPcLbl").textContent = getUnitShort(wk);
 
     const dockLbl = $("wkDockNetLbl");
     const dockNet = $("wkDockNet");
@@ -634,6 +702,8 @@
     $("wkViewWageChip").textContent = `${fmtINR(wk.dailyWage)}/day`;
     if (wk.otRate > 0) { $("wkViewOtChip").style.display = "inline-block"; $("wkViewOtChip").textContent = `OT ${fmtINR(wk.otRate)}/hr`; }
     else $("wkViewOtChip").style.display = "none";
+    if (wk.pieceRate > 0) { $("wkViewPieceChip").style.display = "inline-block"; $("wkViewPieceChip").textContent = `Extra ${fmtINR(wk.pieceRate)}/${getUnitShort(wk)}`; }
+    else $("wkViewPieceChip").style.display = "none";
 
     $("wkMonthLabel").textContent = formatMonthLabel(selectedMonth);
     updateWorkerStatsOnly(wk);
@@ -661,6 +731,14 @@
       const rec = getDayRec(iso, wk.id);
       const dayAdv = workerAdvOnDate(wk.id, iso);
 
+      const otCls = rec.ot > 0 && rec.pieces > 0
+        ? " active has-both"
+        : rec.ot > 0
+          ? " active"
+          : rec.pieces > 0
+            ? " active has-pc"
+            : "";
+
       const cls = ["day-row", isToday ? "is-today" : "", isFuture ? "is-future" : "", isSun ? "is-sun" : ""].filter(Boolean).join(" ");
       rows.push(`
         <div class="${cls}" data-date="${iso}">
@@ -673,7 +751,7 @@
             <button type="button" class="c-btn h${rec.status === "H" ? " active" : ""}" data-wk-mark="H" aria-label="Half Day">H</button>
             <button type="button" class="c-btn a${rec.status === "A" ? " active" : ""}" data-wk-mark="A" aria-label="Absent">A</button>
             <button type="button" class="c-btn o${rec.status === "O" ? " active" : ""}" data-wk-mark="O" aria-label="Week Off">O</button>
-            <button type="button" class="c-btn ot${rec.ot > 0 ? " active" : ""}" data-wk-ot="1" aria-label="Overtime">${rec.ot > 0 ? `${fmtNum(rec.ot)}h` : "OT"}</button>
+            <button type="button" class="c-btn ot${otCls}" data-wk-ot="1" aria-label="Overtime and Extra Pieces">${escHtml(formatOtPcBtnText(rec))}</button>
           </div>
           <button type="button" class="adv-chip-btn${dayAdv > 0 ? " has-adv" : ""}" data-wk-adv="1">${dayAdv > 0 ? fmtINR(dayAdv) : "+ ₹"}</button>
         </div>
@@ -708,6 +786,14 @@
       const rec = getDayRec(todayDate, w.id);
       const pay = calcDayPay(w, rec);
       const dayAdv = workerAdvOnDate(w.id, todayDate);
+      const otCls = rec.ot > 0 && rec.pieces > 0
+        ? " active has-both"
+        : rec.ot > 0
+          ? " active"
+          : rec.pieces > 0
+            ? " active has-pc"
+            : "";
+
       return `
         <div class="today-card" data-td-worker="${escHtml(w.id)}">
           <div class="today-card-head">
@@ -723,15 +809,18 @@
             </div>
             <span class="mini-chip p" style="font-size:12px;padding:4px 9px;">${fmtINR(pay.total)}</span>
           </div>
-          <div class="circle-group" style="justify-content:space-between;">
+          <div class="circle-group" style="justify-content:space-between;flex-wrap:wrap;">
             <div style="display:flex;gap:6px;align-items:center;">
               <button type="button" class="c-btn p${rec.status === "P" ? " active" : ""}" data-td-mark="P">P</button>
               <button type="button" class="c-btn h${rec.status === "H" ? " active" : ""}" data-td-mark="H">H</button>
               <button type="button" class="c-btn a${rec.status === "A" ? " active" : ""}" data-td-mark="A">A</button>
               <button type="button" class="c-btn o${rec.status === "O" ? " active" : ""}" data-td-mark="O">O</button>
-              <button type="button" class="c-btn ot${rec.ot > 0 ? " active" : ""}" data-td-ot="1">${rec.ot > 0 ? `${fmtNum(rec.ot)}h` : "OT"}</button>
+              <button type="button" class="c-btn ot${otCls}" data-td-ot="1">${escHtml(formatOtPcBtnText(rec))}</button>
             </div>
-            ${dayAdv > 0 ? `<span class="mini-chip adv">Kharchi ${fmtINR(dayAdv)}</span>` : ""}
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${rec.pieces > 0 ? `<span class="mini-chip pc">+${fmtNum(rec.pieces)} ${escHtml(getUnitShort(w))} (${fmtINR(pay.piecePay)})</span>` : ""}
+              ${dayAdv > 0 ? `<span class="mini-chip adv">Kharchi ${fmtINR(dayAdv)}</span>` : ""}
+            </div>
           </div>
           <div class="today-card-actions-row">
             <button type="button" class="btn btn-amber btn-sm" data-td-adv="1">+ Kharchi</button>
@@ -824,6 +913,8 @@
     $("wkPhone").value = wk ? (wk.phone || "") : "";
     $("wkDailyWage").value = wk && wk.dailyWage !== undefined ? String(wk.dailyWage) : "";
     $("wkOtRate").value = wk && wk.otRate ? String(wk.otRate) : "";
+    $("wkPieceRate").value = wk && wk.pieceRate ? String(wk.pieceRate) : "";
+    $("wkPieceUnit").value = wk && wk.pieceUnit ? wk.pieceUnit : "";
     $("wkNote").value = wk ? (wk.note || "") : "";
     $("wkCalcMonthly").value = "";
     $("wkCalcDays").value = "30";
@@ -847,6 +938,8 @@
       phone: $("wkPhone").value.trim(),
       dailyWage: round2(wageRaw),
       otRate: Math.max(0, round2(parseFloat($("wkOtRate").value) || 0)),
+      pieceRate: Math.max(0, round2(parseFloat($("wkPieceRate").value) || 0)),
+      pieceUnit: $("wkPieceUnit").value.trim(),
       note: $("wkNote").value.trim()
     };
 
@@ -972,9 +1065,10 @@
     const ym = $("payMonth").value || selectedMonth;
     if (!wk) return;
     const m = calcWorkerMonth(wk, ym);
+    const extraLbl = m.totalPieces > 0 ? ` + ${fmtNum(m.totalPieces)} ${getUnitShort(wk)}` : "";
 
     $("payDueInfo").innerHTML = `
-      <div><small>Gross Earned (${fmtNum(m.workDays)}d + ${fmtNum(m.otHours)}h)</small><strong>${fmtINR(m.gross)}</strong></div>
+      <div><small>Gross Earned (${fmtNum(m.workDays)}d + ${fmtNum(m.otHours)}h${escHtml(extraLbl)})</small><strong>${fmtINR(m.gross)}</strong></div>
       <div><small>Kharchi / Advance</small><strong style="color:var(--h-color);">−${fmtINR(m.totalAdv)}</strong></div>
       <div><small>Already Paid (Salary)</small><strong style="color:var(--pay-color);">−${fmtINR(m.totalPaid)}</strong></div>
       <div><small>Remaining Balance</small><strong style="color:${m.balance <= 0.009 ? "var(--pay-color)" : "var(--brand)"};">${fmtINR(m.balance)}</strong></div>
@@ -1031,30 +1125,70 @@
     showToast(`${fmtINR(amt)} salary payment saved!`);
   }
 
-  /* ---------- OVERTIME MODAL ---------- */
+  /* ---------- OVERTIME + EXTRA PIECE MODAL ---------- */
+  function updateOtPcPreview() {
+    const wk = getWorker($("otWorkerId").value);
+    if (!wk) return;
+    const hrs = Math.max(0, Math.min(24, round2(parseFloat($("otHoursInput").value) || 0)));
+    const qty = Math.max(0, round2(parseFloat($("pcQtyInput").value) || 0));
+    const rate = Math.max(0, round2(parseFloat($("pcRateInput").value) || 0));
+    const otPay = round2(hrs * (wk.otRate || 0));
+    const pcPay = round2(qty * rate);
+    const total = round2(otPay + pcPay);
+    const unit = getUnitName(wk);
+
+    $("otPcPreview").innerHTML = `
+      <div><span>OT (${fmtNum(hrs)}h &times; ${fmtINR(wk.otRate || 0)})</span><strong>${fmtINR(otPay)}</strong></div>
+      <div><span>Extra (${fmtNum(qty)} ${escHtml(unit)} &times; ${fmtINR(rate)})</span><strong>${fmtINR(pcPay)}</strong></div>
+      <div class="tot"><span>Total Extra for Day</span><strong>${fmtINR(total)}</strong></div>
+    `;
+  }
+
   function openOtModal(workerId, dateStr) {
     const wk = getWorker(workerId);
     if (!wk) return;
     const rec = getDayRec(dateStr, workerId);
+    const unit = getUnitName(wk);
+    const activeRate = rec.pieceRate !== null && rec.pieceRate !== undefined
+      ? rec.pieceRate
+      : (wk.pieceRate || 0);
+
     $("otWorkerId").value = workerId;
     $("otDate").value = dateStr;
-    $("otModalSub").textContent = `${wk.name} • ${formatINDate(dateStr)}${wk.otRate > 0 ? ` (${fmtINR(wk.otRate)}/hr)` : " (Set OT rate in Edit)"}`;
+    $("otModalSub").textContent = `${wk.name} • ${formatINDate(dateStr)}`;
+    $("otRateBadge").textContent = wk.otRate > 0 ? `${fmtINR(wk.otRate)}/hr` : "Set in Edit";
+    $("pcUnitBadge").textContent = unit;
+    $("pcQtyLabel").textContent = `Extra ${unit} Qty`;
+
     $("otHoursInput").value = rec.ot > 0 ? String(rec.ot) : "";
+    $("pcQtyInput").value = rec.pieces > 0 ? String(rec.pieces) : "";
+    $("pcRateInput").value = activeRate > 0 ? String(activeRate) : "";
+
+    updateOtPcPreview();
     openModal("otModal");
   }
 
-  function saveOtHours(val) {
+  function saveOtAndPieces() {
     const wkId = $("otWorkerId").value;
     const dateStr = $("otDate").value;
     const wk = getWorker(wkId);
     if (!wk || !dateStr) return;
-    const hrs = Math.max(0, Math.min(24, round2(parseFloat(val) || 0)));
+
+    const hrs = Math.max(0, Math.min(24, round2(parseFloat($("otHoursInput").value) || 0)));
+    const qty = Math.max(0, round2(parseFloat($("pcQtyInput").value) || 0));
+    const rateVal = parseFloat($("pcRateInput").value);
+    const cleanRate = Number.isFinite(rateVal) && rateVal >= 0 ? round2(rateVal) : (wk.pieceRate || 0);
+
     const cur = getDayRec(dateStr, wkId);
-    setDayRec(dateStr, wkId, cur.status, hrs);
+    setDayRec(dateStr, wkId, cur.status, hrs, qty, qty > 0 ? cleanRate : null);
     closeModal("otModal");
     renderActiveView();
     refreshOpenSlip();
-    showToast(hrs > 0 ? `OT ${fmtNum(hrs)}h saved` : "OT cleared");
+
+    const parts = [];
+    if (hrs > 0) parts.push(`OT ${fmtNum(hrs)}h`);
+    if (qty > 0) parts.push(`+${fmtNum(qty)} ${getUnitShort(wk)} (${fmtINR(round2(qty * cleanRate))})`);
+    showToast(parts.length ? `${parts.join(" • ")} saved` : "OT & Extra cleared");
   }
 
   /* ---------- RECEIPT SLIP (HIGHLIGHTED EMPLOYER/STAFF + TAP TO SIGN) ---------- */
@@ -1080,12 +1214,22 @@
     const biz = state.meta.teamName.trim() || "Owner / Employer";
     const bizPhone = state.meta.teamPhone.trim();
     const monLbl = formatMonthLabel(ym);
+    const unitName = getUnitName(wk);
+    const unitShort = getUnitShort(wk);
 
     const badgeHtml = m.payState === "paid" && m.gross > 0
       ? `<span class="rcp-badge paid">PAID IN FULL</span>`
       : m.payState === "partial"
         ? `<span class="rcp-badge partial">PARTIAL PAID</span>`
         : `<span class="rcp-badge due">PENDING</span>`;
+
+    const pieceLineHtml = (m.totalPieces > 0 || wk.pieceRate > 0)
+      ? `<div class="rcp-line pc"><span>Extra Work (${fmtNum(m.totalPieces)} ${escHtml(unitName)})</span><strong>${fmtINR(m.piecePay)}</strong></div>`
+      : "";
+
+    const pieceChips = m.pieceItems.length
+      ? `<div class="rcp-chips">${m.pieceItems.map((it) => `<span class="rcp-chip pc">${escHtml(formatINDate(it.date).slice(0, 5))}: ${fmtNum(it.qty)}&times;${fmtINR(it.rate)} = ${fmtINR(it.amount)}</span>`).join("")}</div>`
+      : "";
 
     const advChips = m.advItems.length
       ? `<div class="rcp-chips">${m.advItems.map((a) => `<span class="rcp-chip">Adv ${escHtml(formatINDate(a.date).slice(0, 5))}: ${fmtINR(a.amount)}</span>`).join("")}</div>`
@@ -1126,7 +1270,7 @@
             <strong class="rcp-name">${escHtml(wk.name)}</strong>
             <div class="rcp-hl-row">
               <span class="rcp-hl role">${escHtml(wk.role || "Staff")}</span>
-              <span class="rcp-hl wage">${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` • OT ${fmtINR(wk.otRate)}/h` : ""}</span>
+              <span class="rcp-hl wage">${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` • OT ${fmtINR(wk.otRate)}/h` : ""}${wk.pieceRate > 0 ? ` • +${fmtINR(wk.pieceRate)}/${escHtml(unitShort)}` : ""}</span>
               ${wk.phone ? `<span class="rcp-hl phone">${escHtml(wk.phone)}</span>` : ""}
             </div>
           </div>
@@ -1142,6 +1286,8 @@
         <div class="rcp-lines">
           <div class="rcp-line"><span>Wage (${fmtNum(m.workDays)} days &times; ${fmtINR(wk.dailyWage)})</span><strong>${fmtINR(m.basePay)}</strong></div>
           <div class="rcp-line"><span>Overtime (${fmtNum(m.otHours)} hrs)</span><strong>${fmtINR(m.otPay)}</strong></div>
+          ${pieceLineHtml}
+          ${pieceChips}
           <div class="rcp-line gross"><span>Total Salary Earned</span><strong>${fmtINR(m.gross)}</strong></div>
           <div class="rcp-line adv"><span>Kharchi / Advance</span><strong>−${fmtINR(m.totalAdv)}</strong></div>
           ${advChips}
@@ -1269,19 +1415,25 @@
   function buildSlipText(wk, ym) {
     const m = calcWorkerMonth(wk, ym);
     const biz = state.meta.teamName.trim() || "HaajriBook";
+    const unitName = getUnitName(wk);
+    const unitShort = getUnitShort(wk);
     const statusText = m.payState === "paid" && m.gross > 0 ? "PAID IN FULL" : m.payState === "partial" ? "PARTIAL PAID" : "PENDING";
 
     const lines = [
       `*${biz} — ${formatMonthLabel(ym)} Slip* [${statusText}]`,
       `Name: *${wk.name}* (${wk.role || "Staff"})`,
-      `Rate: ${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` | OT: ${fmtINR(wk.otRate)}/hr` : ""}`,
+      `Rate: ${fmtINR(wk.dailyWage)}/day${wk.otRate > 0 ? ` | OT: ${fmtINR(wk.otRate)}/hr` : ""}${wk.pieceRate > 0 ? ` | Extra: ${fmtINR(wk.pieceRate)}/${unitShort}` : ""}`,
       `Days: ${m.pCount}P, ${m.hCount}H, ${m.aCount}A, ${m.oCount}O (${fmtNum(m.workDays)} work days)`,
       "----------------",
       `Wage: ${fmtINR(m.basePay)}`,
-      `Overtime (${fmtNum(m.otHours)}h): ${fmtINR(m.otPay)}`,
-      `*Total Salary Earned: ${fmtINR(m.gross)}*`,
-      `Kharchi/Adv: −${fmtINR(m.totalAdv)}`
+      `Overtime (${fmtNum(m.otHours)}h): ${fmtINR(m.otPay)}`
     ];
+    if (m.totalPieces > 0 || wk.pieceRate > 0) {
+      lines.push(`Extra Work (${fmtNum(m.totalPieces)} ${unitName}): ${fmtINR(m.piecePay)}`);
+      m.pieceItems.forEach((it) => lines.push(`  • ${formatINDate(it.date)}: ${fmtNum(it.qty)} × ${fmtINR(it.rate)} = ${fmtINR(it.amount)}`));
+    }
+    lines.push(`*Total Salary Earned: ${fmtINR(m.gross)}*`);
+    lines.push(`Kharchi/Adv: −${fmtINR(m.totalAdv)}`);
     m.advItems.forEach((a) => lines.push(`  • Adv ${formatINDate(a.date)}: ${fmtINR(a.amount)} (${a.mode || "Cash"})`));
     lines.push(`Salary Paid: −${fmtINR(m.totalPaid)}`);
     m.payItems.forEach((p) => lines.push(`  • Paid ${formatINDate(p.date)}: ${fmtINR(p.amount)} (${p.mode || "Cash"}${p.note ? `, ${p.note}` : ""})`));
@@ -1300,15 +1452,15 @@
     const w1 = makeId("w_demo"), w2 = makeId("w_demo"), w3 = makeId("w_demo");
 
     state.workers.push(
-      { id: w1, name: "Harish Verma", role: "Helper", phone: "", dailyWage: 500, otRate: 70, note: "Sample" },
-      { id: w2, name: "Ramesh Pal", role: "Guard", phone: "", dailyWage: 400, otRate: 60, note: "Sample" },
-      { id: w3, name: "Imran Khan", role: "Operator", phone: "", dailyWage: 466.67, otRate: 62.5, note: "Sample" }
+      { id: w1, name: "Harish Verma", role: "Seat Cover Karigar", phone: "", dailyWage: 500, otRate: 70, pieceRate: 60, pieceUnit: "Gaadi", note: "Sample" },
+      { id: w2, name: "Ramesh Pal", role: "Guard", phone: "", dailyWage: 400, otRate: 60, pieceRate: 0, pieceUnit: "", note: "Sample" },
+      { id: w3, name: "Imran Khan", role: "Operator", phone: "", dailyWage: 466.67, otRate: 62.5, pieceRate: 50, pieceUnit: "Piece", note: "Sample" }
     );
     for (let d = Math.max(1, todayNum - 5); d <= todayNum; d++) {
       const iso = `${ym}-${String(d).padStart(2, "0")}`;
-      setDayRec(iso, w1, d === todayNum - 2 ? "A" : "P", d === todayNum ? 1 : 0);
-      setDayRec(iso, w2, d === todayNum - 1 ? "O" : "P", 0);
-      setDayRec(iso, w3, d === todayNum - 3 ? "H" : "P", 0);
+      setDayRec(iso, w1, d === todayNum - 2 ? "A" : "P", d === todayNum ? 1 : 0, d === todayNum ? 2 : 0, d === todayNum ? 60 : null);
+      setDayRec(iso, w2, d === todayNum - 1 ? "O" : "P", 0, 0, null);
+      setDayRec(iso, w3, d === todayNum - 3 ? "H" : "P", 0, 0, null);
     }
     state.advances.push({ id: makeId("a"), workerId: w1, date: today, amount: 500, mode: "Cash", note: "Sample" });
     saveState();
@@ -1358,11 +1510,11 @@
     };
     const lines = [
       ["HaajriBook Summary", formatMonthLabel(selectedMonth)].map(safeCell).join(","),
-      ["Name", "Role", "Daily Wage", "P", "H", "A", "Off", "Work Days", "OT Hrs", "Earned", "Kharchi", "Salary Paid", "Balance Due"].map(safeCell).join(",")
+      ["Name", "Role", "Daily Wage", "P", "H", "A", "Off", "Work Days", "OT Hrs", "Extra Qty", "Extra Pay", "Earned", "Kharchi", "Salary Paid", "Balance Due"].map(safeCell).join(",")
     ];
     state.workers.forEach((w) => {
       const m = calcWorkerMonth(w, selectedMonth);
-      lines.push([w.name, w.role || "", m.worker.dailyWage, m.pCount, m.hCount, m.aCount, m.oCount, fmtNum(m.workDays), fmtNum(m.otHours), m.gross, m.totalAdv, m.totalPaid, m.balance].map(safeCell).join(","));
+      lines.push([w.name, w.role || "", m.worker.dailyWage, m.pCount, m.hCount, m.aCount, m.oCount, fmtNum(m.workDays), fmtNum(m.otHours), fmtNum(m.totalPieces), m.piecePay, m.gross, m.totalAdv, m.totalPaid, m.balance].map(safeCell).join(","));
     });
 
     const csv = "\uFEFF" + lines.join("\r\n");
@@ -1381,7 +1533,7 @@
   function shareApp() {
     const data = {
       title: "HaajriBook — Staff Attendance & Salary",
-      text: "Track full-month attendance (P/H/A/Off), OT, Kharchi, Salary Paid & clean A4/WhatsApp slips — free & offline.",
+      text: "Track full-month attendance (P/H/A/Off), OT, Extra Pieces, Kharchi, Salary Paid & clean A4/WhatsApp slips — free & offline.",
       url: "https://sahilansari-ui.github.io/crewlog/"
     };
     if (navigator.share) navigator.share(data).catch(() => {});
@@ -1448,7 +1600,7 @@
       for (let d = 1; d <= maxDay; d++) {
         const iso = `${selectedMonth}-${String(d).padStart(2, "0")}`;
         const rec = getDayRec(iso, wk.id);
-        if (!rec.status) { setDayRec(iso, wk.id, "P", rec.ot); count += 1; }
+        if (!rec.status) { setDayRec(iso, wk.id, "P", rec.ot, rec.pieces, rec.pieceRate); count += 1; }
       }
       renderWorkerView();
       showToast(count > 0 ? `Marked ${count} unmarked days as P!` : "All days up to date are marked.");
@@ -1457,7 +1609,7 @@
     on($("wkClearMonthBtn"), "click", () => {
       const wk = getWorker(activeWorkerId);
       if (!wk) return;
-      if (!confirm(`Clear attendance marks for ${wk.name} in ${formatMonthLabel(selectedMonth)}? (Kharchi & Salary Paid stay safe.)`)) return;
+      if (!confirm(`Clear attendance, OT & piece marks for ${wk.name} in ${formatMonthLabel(selectedMonth)}? (Kharchi & Salary Paid stay safe.)`)) return;
       const prefix = selectedMonth + "-";
       Object.keys(state.attendance).forEach((d) => {
         if (d.startsWith(prefix) && state.attendance[d] && state.attendance[d][wk.id]) {
@@ -1482,12 +1634,20 @@
         const targetStatus = markBtn.getAttribute("data-wk-mark");
         const cur = getDayRec(iso, wk.id);
         const nextStatus = cur.status === targetStatus ? "" : targetStatus;
-        const nextOt = (nextStatus === "A" || nextStatus === "") ? 0 : cur.ot;
-        setDayRec(iso, wk.id, nextStatus, nextOt);
+        const nextOt = nextStatus === "A" ? 0 : cur.ot;
+        const nextPc = nextStatus === "A" ? 0 : cur.pieces;
+        const nextPcRate = nextStatus === "A" ? null : cur.pieceRate;
+        setDayRec(iso, wk.id, nextStatus, nextOt, nextPc, nextPcRate);
 
         row.querySelectorAll("[data-wk-mark]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-wk-mark") === nextStatus));
         const rowOtBtn = row.querySelector("[data-wk-ot]");
-        if (rowOtBtn) { rowOtBtn.classList.toggle("active", nextOt > 0); rowOtBtn.textContent = nextOt > 0 ? `${fmtNum(nextOt)}h` : "OT"; }
+        if (rowOtBtn) {
+          const updated = { ot: nextOt, pieces: nextPc };
+          rowOtBtn.classList.toggle("active", nextOt > 0 || nextPc > 0);
+          rowOtBtn.classList.toggle("has-pc", nextOt === 0 && nextPc > 0);
+          rowOtBtn.classList.toggle("has-both", nextOt > 0 && nextPc > 0);
+          rowOtBtn.textContent = formatOtPcBtnText(updated);
+        }
         updateWorkerStatsOnly(wk);
       } else if (otBtn) openOtModal(wk.id, iso);
       else if (advBtn) openAdvModal(wk.id, iso, true);
@@ -1508,7 +1668,7 @@
     on($("tdDateInput"), "change", (e) => { if (e.target.value) { todayDate = e.target.value; renderTodayView(); } });
     on($("tdMarkAllBtn"), "click", () => {
       if (!state.workers.length) { showToast("Add staff first."); return; }
-      state.workers.forEach((w) => { const cur = getDayRec(todayDate, w.id); setDayRec(todayDate, w.id, "P", cur.ot); });
+      state.workers.forEach((w) => { const cur = getDayRec(todayDate, w.id); setDayRec(todayDate, w.id, "P", cur.ot, cur.pieces, cur.pieceRate); });
       renderTodayView(); showToast(`All marked Present (${formatINDate(todayDate)})`);
     });
 
@@ -1523,8 +1683,10 @@
         const st = markBtn.getAttribute("data-td-mark");
         const cur = getDayRec(todayDate, wId);
         const nextSt = cur.status === st ? "" : st;
-        const nextOt = (nextSt === "A" || nextSt === "") ? 0 : cur.ot;
-        setDayRec(todayDate, wId, nextSt, nextOt); renderTodayView();
+        const nextOt = nextSt === "A" ? 0 : cur.ot;
+        const nextPc = nextSt === "A" ? 0 : cur.pieces;
+        const nextPcRate = nextSt === "A" ? null : cur.pieceRate;
+        setDayRec(todayDate, wId, nextSt, nextOt, nextPc, nextPcRate); renderTodayView();
       } else if (otBtn) openOtModal(wId, todayDate);
       else if (advBtn) openAdvModal(wId, todayDate, false);
       else if (openBtn) { selectedMonth = todayDate.slice(0, 7); switchView("worker", wId); }
@@ -1611,10 +1773,17 @@
       saveState(); renderPayModalInfo(); renderActiveView(); refreshOpenSlip(); showToast("Payment removed.");
     });
 
+    // OT + Extra Piece modal presets & live preview
     document.querySelectorAll(".ot-preset[data-ot-val]").forEach((btn) => {
-      on(btn, "click", () => { $("otHoursInput").value = btn.getAttribute("data-ot-val"); saveOtHours(btn.getAttribute("data-ot-val")); });
+      on(btn, "click", () => { $("otHoursInput").value = btn.getAttribute("data-ot-val"); updateOtPcPreview(); });
     });
-    on($("otSaveBtn"), "click", () => saveOtHours($("otHoursInput").value));
+    document.querySelectorAll(".ot-preset[data-pc-val]").forEach((btn) => {
+      on(btn, "click", () => { $("pcQtyInput").value = btn.getAttribute("data-pc-val"); updateOtPcPreview(); });
+    });
+    on($("otHoursInput"), "input", updateOtPcPreview);
+    on($("pcQtyInput"), "input", updateOtPcPreview);
+    on($("pcRateInput"), "input", updateOtPcPreview);
+    on($("otSaveBtn"), "click", saveOtAndPieces);
     on($("otCancelBtn"), "click", () => closeModal("otModal"));
     on($("otCloseIconBtn"), "click", () => closeModal("otModal"));
 
